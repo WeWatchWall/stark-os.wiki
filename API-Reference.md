@@ -1,0 +1,594 @@
+# API Reference
+
+Complete reference documentation for the Stark Orchestrator REST and WebSocket APIs.
+
+## Base URL
+
+| Environment | URL |
+|-------------|-----|
+| Development | `https://localhost:443` |
+| Production | `https://your-orchestrator.example.com` |
+
+## Authentication
+
+All API requests (except health check and initial setup) require authentication via Bearer token.
+
+```http
+Authorization: Bearer <access-token>
+```
+
+Obtain tokens via the login endpoint or CLI.
+
+---
+
+## REST Endpoints
+
+### Health & Setup
+
+#### `GET /health`
+
+Health check endpoint. No authentication required.
+
+**Response:**
+```json
+{
+  "status": "healthy",
+  "timestamp": "2026-02-02T10:00:00.000Z",
+  "version": "0.0.1"
+}
+```
+
+#### `GET /auth/setup/status`
+
+Check if initial admin setup is needed.
+
+**Response:**
+```json
+{
+  "setupRequired": true
+}
+```
+
+#### `POST /auth/setup`
+
+Create the initial admin user. Only works when no users exist.
+
+**Request:**
+```json
+{
+  "email": "admin@example.com",
+  "password": "secure-password",
+  "displayName": "Admin User"
+}
+```
+
+**Response:**
+```json
+{
+  "user": {
+    "id": "user-uuid",
+    "email": "admin@example.com",
+    "role": "admin"
+  },
+  "session": {
+    "access_token": "...",
+    "refresh_token": "..."
+  }
+}
+```
+
+---
+
+### Authentication
+
+#### `POST /auth/register`
+
+Register a new user.
+
+**Request:**
+```json
+{
+  "email": "user@example.com",
+  "password": "secure-password",
+  "displayName": "User Name"
+}
+```
+
+#### `POST /auth/login`
+
+Authenticate and receive tokens.
+
+**Request:**
+```json
+{
+  "email": "user@example.com",
+  "password": "secure-password"
+}
+```
+
+**Response:**
+```json
+{
+  "user": {
+    "id": "user-uuid",
+    "email": "user@example.com",
+    "role": "user"
+  },
+  "session": {
+    "access_token": "...",
+    "refresh_token": "...",
+    "expires_at": 1706961600
+  }
+}
+```
+
+#### `POST /auth/logout`
+
+Logout current session.
+
+#### `GET /auth/users`
+
+List all users (admin only).
+
+**Response:**
+```json
+{
+  "users": [
+    {
+      "id": "user-uuid",
+      "email": "admin@example.com",
+      "role": "admin",
+      "created_at": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### `POST /auth/users`
+
+Create a new user (admin only).
+
+**Request:**
+```json
+{
+  "email": "newuser@example.com",
+  "password": "secure-password",
+  "role": "node"
+}
+```
+
+---
+
+### Packs
+
+#### `GET /api/packs`
+
+List all accessible packs.
+
+**Query Parameters:**
+| Parameter | Description |
+|-----------|-------------|
+| `namespace` | Filter by namespace |
+| `visibility` | Filter by visibility (`private`, `public`) |
+
+**Response:**
+```json
+{
+  "packs": [
+    {
+      "id": "pack-uuid",
+      "name": "my-app",
+      "latestVersion": "1.2.0",
+      "runtime": "node",
+      "visibility": "private",
+      "ownerId": "user-uuid",
+      "createdAt": "2026-01-15T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### `POST /api/packs`
+
+Register a new pack.
+
+**Request:**
+```json
+{
+  "name": "my-app",
+  "version": "1.0.0",
+  "runtime": "node",
+  "visibility": "private",
+  "content": "<base64-encoded-bundle>"
+}
+```
+
+**Response:**
+```json
+{
+  "pack": {
+    "id": "pack-uuid",
+    "name": "my-app",
+    "version": "1.0.0",
+    "runtime": "node"
+  }
+}
+```
+
+#### `GET /api/packs/:name/versions`
+
+List all versions of a pack.
+
+**Response:**
+```json
+{
+  "versions": [
+    {
+      "version": "1.0.0",
+      "createdAt": "2026-01-15T10:00:00.000Z"
+    },
+    {
+      "version": "1.1.0",
+      "createdAt": "2026-01-20T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### Pods
+
+#### `GET /api/pods`
+
+List all pods.
+
+**Query Parameters:**
+| Parameter | Description |
+|-----------|-------------|
+| `namespace` | Filter by namespace |
+| `status` | Filter by status |
+| `node` | Filter by node ID |
+| `pack` | Filter by pack name |
+
+**Response:**
+```json
+{
+  "pods": [
+    {
+      "id": "pod-uuid",
+      "packName": "my-app",
+      "packVersion": "1.0.0",
+      "nodeId": "node-uuid",
+      "namespace": "default",
+      "status": "running",
+      "labels": {"app": "web"},
+      "createdAt": "2026-01-20T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### `POST /api/pods`
+
+Create a new pod.
+
+**Request:**
+```json
+{
+  "packName": "my-app",
+  "packVersion": "1.0.0",
+  "nodeId": "node-uuid",
+  "namespace": "default",
+  "priority": 100,
+  "labels": {"app": "web"},
+  "nodeSelector": {"env": "production"},
+  "tolerations": [{"key": "dedicated", "value": "gpu", "effect": "NoSchedule"}],
+  "resources": {
+    "cpu": 500,
+    "memory": 256
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "pod": {
+    "id": "pod-uuid",
+    "status": "pending"
+  }
+}
+```
+
+#### `GET /api/pods/:id`
+
+Get pod details.
+
+**Response:**
+```json
+{
+  "pod": {
+    "id": "pod-uuid",
+    "packName": "my-app",
+    "packVersion": "1.0.0",
+    "nodeId": "node-uuid",
+    "nodeName": "my-node",
+    "namespace": "default",
+    "status": "running",
+    "labels": {"app": "web"},
+    "resources": {"cpu": 500, "memory": 256},
+    "createdAt": "2026-01-20T10:00:00.000Z",
+    "scheduledAt": "2026-01-20T10:00:01.000Z",
+    "startedAt": "2026-01-20T10:00:02.000Z"
+  }
+}
+```
+
+#### `POST /api/pods/:id/rollback`
+
+Rollback pod to a previous version.
+
+**Request:**
+```json
+{
+  "version": "0.9.0"
+}
+```
+
+#### `DELETE /api/pods/:id`
+
+Delete a pod.
+
+---
+
+### Nodes
+
+#### `GET /api/nodes`
+
+List all nodes.
+
+**Response:**
+```json
+{
+  "nodes": [
+    {
+      "id": "node-uuid",
+      "name": "my-node",
+      "runtime": "node",
+      "status": "ready",
+      "labels": {"env": "production"},
+      "taints": [],
+      "allocatable": {"cpu": 2000, "memory": 4096, "pods": 20},
+      "allocated": {"cpu": 500, "memory": 512, "pods": 2},
+      "lastHeartbeat": "2026-02-02T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### `GET /api/nodes/:id`
+
+Get node details by ID.
+
+#### `GET /api/nodes/name/:name`
+
+Get node details by name.
+
+---
+
+### Namespaces
+
+#### `GET /api/namespaces`
+
+List all namespaces.
+
+**Response:**
+```json
+{
+  "namespaces": [
+    {
+      "id": "ns-uuid",
+      "name": "default",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "ns-uuid-2",
+      "name": "production",
+      "createdAt": "2026-01-15T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### `POST /api/namespaces`
+
+Create a namespace.
+
+**Request:**
+```json
+{
+  "name": "production"
+}
+```
+
+#### `DELETE /api/namespaces/:id`
+
+Delete a namespace.
+
+---
+
+## WebSocket API
+
+Connect to `/ws` for real-time communication.
+
+### Connection
+
+```javascript
+const ws = new WebSocket('wss://localhost/ws');
+
+// Include auth token in connection (implementation may vary)
+ws.onopen = () => {
+  ws.send(JSON.stringify({
+    type: 'auth',
+    payload: { token: 'your-access-token' }
+  }));
+};
+```
+
+### Message Format
+
+All messages follow this structure:
+
+```json
+{
+  "type": "message-type",
+  "payload": { ... }
+}
+```
+
+### Node Registration
+
+#### `node:register`
+
+Register a node with the orchestrator.
+
+**Send:**
+```json
+{
+  "type": "node:register",
+  "payload": {
+    "name": "my-node",
+    "runtimeType": "node",
+    "labels": {"env": "production"},
+    "taints": [],
+    "allocatable": {
+      "cpu": 2000,
+      "memory": 4096,
+      "pods": 20
+    }
+  }
+}
+```
+
+**Receive:**
+```json
+{
+  "type": "node:registered",
+  "payload": {
+    "nodeId": "node-uuid"
+  }
+}
+```
+
+#### `node:heartbeat`
+
+Send periodic heartbeat to indicate node is alive.
+
+**Send:**
+```json
+{
+  "type": "node:heartbeat",
+  "payload": {
+    "nodeId": "node-uuid",
+    "timestamp": "2026-02-02T10:00:00.000Z"
+  }
+}
+```
+
+### Pod Events
+
+#### `pod:assign`
+
+Received when a pod is assigned to the node.
+
+**Receive:**
+```json
+{
+  "type": "pod:assign",
+  "payload": {
+    "podId": "pod-uuid",
+    "packName": "my-app",
+    "packVersion": "1.0.0",
+    "packContent": "<bundle-content>"
+  }
+}
+```
+
+#### `pod:status`
+
+Send pod status updates.
+
+**Send:**
+```json
+{
+  "type": "pod:status",
+  "payload": {
+    "podId": "pod-uuid",
+    "status": "running",
+    "message": "Pod started successfully"
+  }
+}
+```
+
+#### `pod:stop`
+
+Received when a pod should be stopped.
+
+**Receive:**
+```json
+{
+  "type": "pod:stop",
+  "payload": {
+    "podId": "pod-uuid"
+  }
+}
+```
+
+### Real-time Updates
+
+Subscribe to real-time updates for resources.
+
+<!-- TODO: Document subscription mechanism -->
+<!-- TODO: Document all event types -->
+
+---
+
+## Error Responses
+
+All endpoints return consistent error responses:
+
+```json
+{
+  "error": {
+    "code": "RESOURCE_NOT_FOUND",
+    "message": "Pod not found",
+    "details": {
+      "podId": "invalid-id"
+    }
+  }
+}
+```
+
+### HTTP Status Codes
+
+| Code | Description |
+|------|-------------|
+| 200 | Success |
+| 201 | Created |
+| 400 | Bad Request |
+| 401 | Unauthorized |
+| 403 | Forbidden |
+| 404 | Not Found |
+| 409 | Conflict |
+| 500 | Internal Server Error |
+
+---
+
+## TODO: Additional Documentation
+
+<!-- TODO: Document rate limiting -->
+<!-- TODO: Document pagination for list endpoints -->
+<!-- TODO: Add request/response examples for all endpoints -->
+<!-- TODO: Document deployment API endpoints -->
+<!-- TODO: Document server-config API endpoints -->
