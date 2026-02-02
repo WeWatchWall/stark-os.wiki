@@ -1,0 +1,504 @@
+# CLI Reference
+
+Complete reference documentation for the Stark Orchestrator command-line interface.
+
+## General Usage
+
+```bash
+node packages/cli/dist/index.js <command> [subcommand] [options]
+```
+
+### Global Options
+
+| Option | Description |
+|--------|-------------|
+| `-o, --output <format>` | Output format: `json`, `table`, or `plain` |
+| `-k, --insecure` | Accept self-signed SSL certificates |
+| `-h, --help` | Display help |
+| `--version` | Display version |
+
+---
+
+## Authentication Commands
+
+### `auth setup`
+
+Create the initial admin user. Only works when no users exist.
+
+```bash
+stark auth setup
+```
+
+Prompts for email, password, and optional display name.
+
+### `auth login`
+
+Login to the orchestrator.
+
+```bash
+stark auth login --email user@example.com
+```
+
+| Option | Description |
+|--------|-------------|
+| `--email, -e` | User email address |
+| `--password, -p` | Password (prompts if not provided) |
+
+### `auth logout`
+
+Logout from the orchestrator.
+
+```bash
+stark auth logout
+```
+
+### `auth whoami`
+
+Display current user information.
+
+```bash
+stark auth whoami
+```
+
+### `auth add-user`
+
+Create a new user (admin only).
+
+```bash
+stark auth add-user --email newuser@example.com --role node
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--email, -e` | User email address | (required) |
+| `--password, -p` | Password (prompts if not provided) | - |
+| `--role, -r` | User role: admin, user, node, viewer | `user` |
+
+### `auth list-users`
+
+List all users (admin only).
+
+```bash
+stark auth list-users
+```
+
+---
+
+## Pack Commands
+
+### `pack bundle`
+
+Bundle source code into a deployable pack.
+
+```bash
+stark pack bundle <source> --out <output>
+```
+
+| Argument/Option | Description |
+|-----------------|-------------|
+| `<source>` | Source file or directory |
+| `--out, -o` | Output bundle file path |
+
+**Examples:**
+
+```bash
+# Bundle a single file
+stark pack bundle ./app.js --out ./bundle.js
+
+# Bundle a Nuxt project
+stark pack bundle ./my-nuxt-app --out ./nuxt-bundle.js
+```
+
+### `pack register`
+
+Register a bundle as a pack.
+
+```bash
+stark pack register <bundle> --name <name> --ver <version> --runtime <runtime>
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--name, -n` | Pack name | (required) |
+| `--ver, -V` | Pack version (semver) | (required) |
+| `--runtime, -r` | Runtime type: `node` or `browser` | (required) |
+| `--visibility` | Visibility: `private` or `public` | `private` |
+
+**Examples:**
+
+```bash
+# Register a private Node.js pack
+stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node
+
+# Register a public browser pack
+stark pack register ./ui-bundle.js --name my-ui --ver 1.0.0 --runtime browser --visibility public
+```
+
+### `pack list`
+
+List all registered packs.
+
+```bash
+stark pack list
+```
+
+### `pack versions`
+
+List all versions of a pack.
+
+```bash
+stark pack versions <pack-name>
+```
+
+---
+
+## Pod Commands
+
+### `pod create`
+
+Create and deploy a pod.
+
+```bash
+stark pod create --pack <name> [options]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--pack, -P` | Pack name to deploy | (required) |
+| `--ver, -V` | Pack version | latest |
+| `--node, -n` | Target specific node | auto-scheduled |
+| `--namespace` | Target namespace | `default` |
+| `--priority, -p` | Priority (0-1000) | `100` |
+| `--label, -l` | Pod label `key=value` (repeatable) | - |
+| `--replicas, -r` | Number of replicas | `1` |
+| `--node-selector, -s` | Node selector `key=value` (repeatable) | - |
+| `--toleration, -t` | Toleration `key=value:effect` (repeatable) | - |
+| `--cpu` | CPU request in millicores | `100` |
+| `--memory` | Memory request in MB | `128` |
+
+**Examples:**
+
+```bash
+# Simple pod
+stark pod create --pack my-app --node my-node
+
+# Pod with constraints
+stark pod create --pack my-app \
+  --node-selector env=production \
+  --toleration dedicated=gpu:NoSchedule \
+  --cpu 500 \
+  --memory 256 \
+  --priority 200 \
+  --label app=web \
+  --label version=v1
+```
+
+### `pod list`
+
+List all pods.
+
+```bash
+stark pod list [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--namespace, -n` | Filter by namespace |
+| `--status` | Filter by status |
+
+### `pod status`
+
+Get detailed pod status.
+
+```bash
+stark pod status <pod-id>
+```
+
+### `pod rollback`
+
+Rollback pod to a previous version.
+
+```bash
+stark pod rollback <pod-id> --ver <version>
+```
+
+| Option | Description |
+|--------|-------------|
+| `--ver, -V` | Target version to rollback to |
+
+### `pod delete`
+
+Delete a pod.
+
+```bash
+stark pod delete <pod-id>
+```
+
+---
+
+## Deployment Commands
+
+### `deployment create`
+
+Create a managed deployment.
+
+```bash
+stark deployment create <name> --pack <pack-name> [options]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--pack, -P` | Pack name to deploy | (required) |
+| `--ver, -V` | Pack version | latest |
+| `--namespace` | Target namespace | `default` |
+| `--replicas, -r` | Number of replicas (0 = all matching nodes) | `1` |
+| `--label, -l` | Deployment label (repeatable) | - |
+| `--pod-label` | Label for created pods (repeatable) | - |
+| `--node-selector, -s` | Node selector (repeatable) | - |
+| `--toleration, -t` | Toleration (repeatable) | - |
+| `--cpu` | CPU request in millicores | `100` |
+| `--memory` | Memory request in MB | `128` |
+| `--follow-latest` | Auto-update to new pack versions | `false` |
+
+**Examples:**
+
+```bash
+# Basic deployment with 3 replicas
+stark deployment create web-app --pack my-app --replicas 3
+
+# DaemonSet mode (deploy to all matching nodes)
+stark deployment create gpu-worker --pack ml-pack --replicas 0 --node-selector gpu=true
+
+# Auto-updating deployment
+stark deployment create canary --pack my-app --follow-latest
+```
+
+### `deployment list`
+
+List all deployments.
+
+```bash
+stark deployment list
+```
+
+### `deployment status`
+
+Get deployment status.
+
+```bash
+stark deployment status <name>
+```
+
+### `deployment scale`
+
+Scale a deployment.
+
+```bash
+stark deployment scale <name> --replicas <count>
+```
+
+| Option | Description |
+|--------|-------------|
+| `--replicas, -r` | New replica count (0 = DaemonSet mode) |
+
+### `deployment pause`
+
+Pause deployment reconciliation.
+
+```bash
+stark deployment pause <name>
+```
+
+### `deployment resume`
+
+Resume deployment reconciliation.
+
+```bash
+stark deployment resume <name>
+```
+
+### `deployment delete`
+
+Delete a deployment.
+
+```bash
+stark deployment delete <name> [--force]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--force, -f` | Delete without confirmation |
+
+---
+
+## Node Commands
+
+### `node list`
+
+List all registered nodes.
+
+```bash
+stark node list
+```
+
+### `node status`
+
+Get detailed node status.
+
+```bash
+stark node status <name>
+```
+
+### `node update`
+
+Update node properties.
+
+```bash
+stark node update <name> [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--label, -l` | Add/update label `key=value` (repeatable) |
+| `--remove-label` | Remove label by key (repeatable) |
+| `--taint` | Add/update taint `key=value:effect` (repeatable) |
+| `--remove-taint` | Remove taint by key (repeatable) |
+| `--unschedulable` | Mark node as unschedulable (cordon) |
+| `--schedulable` | Mark node as schedulable (uncordon) |
+
+**Examples:**
+
+```bash
+# Add labels
+stark node update my-node --label env=production --label tier=frontend
+
+# Cordon a node
+stark node update my-node --unschedulable
+
+# Remove a taint
+stark node update my-node --remove-taint dedicated
+```
+
+### `node rm`
+
+Delete a node.
+
+```bash
+stark node rm <name>
+```
+
+### `node agent start`
+
+Start a node agent.
+
+```bash
+stark node agent start [options]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--url, -u` | Orchestrator WebSocket URL | `wss://localhost/ws` |
+| `--name, -n` | Unique node name | hostname |
+| `--token, -t` | Authentication token | - |
+| `--email, -e` | Login email (alternative to token) | - |
+| `--password, -p` | Login password (with email) | - |
+| `--label, -l` | Node label (repeatable) | - |
+| `--taint` | Node taint `key=value:effect` (repeatable) | - |
+| `--cpu` | Allocatable CPU millicores | `1000` |
+| `--memory` | Allocatable memory in MB | `1024` |
+| `--pods` | Maximum concurrent pods | `10` |
+| `--heartbeat` | Heartbeat interval in seconds | `15` |
+
+**Examples:**
+
+```bash
+# Basic node agent
+stark node agent start --url wss://localhost/ws --name my-node
+
+# With authentication
+stark node agent start --email user@example.com --password mypass
+
+# With labels and resources
+stark node agent start \
+  --label env=production \
+  --label tier=backend \
+  --cpu 2000 \
+  --memory 4096 \
+  --pods 20
+```
+
+---
+
+## Namespace Commands
+
+### `namespace create`
+
+Create a namespace.
+
+```bash
+stark namespace create <name>
+```
+
+### `namespace list`
+
+List all namespaces.
+
+```bash
+stark namespace list
+```
+
+### `namespace delete`
+
+Delete a namespace.
+
+```bash
+stark namespace delete <name>
+```
+
+---
+
+## Server Config Commands
+
+### `server-config set`
+
+Configure server settings (admin only).
+
+```bash
+stark server-config set [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--enable-registration` | Allow automatic node registration |
+| `--disable-registration` | Require authentication for nodes |
+
+---
+
+## Environment Variables
+
+The node agent supports these environment variables:
+
+| Variable | Description |
+|----------|-------------|
+| `STARK_ORCHESTRATOR_URL` | WebSocket URL |
+| `STARK_NODE_NAME` | Node name |
+| `STARK_AUTH_TOKEN` | Authentication token |
+| `STARK_EMAIL` | Login email |
+| `STARK_PASSWORD` | Login password |
+
+---
+
+## Output Formats
+
+All commands support multiple output formats:
+
+```bash
+# Table format (default)
+stark pod list
+
+# JSON format (for scripting)
+stark pod list --output json
+
+# Plain text format
+stark pod list -o plain
+```
