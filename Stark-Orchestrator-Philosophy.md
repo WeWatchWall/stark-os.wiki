@@ -13,6 +13,8 @@ If you are looking for a general-purpose container orchestrator, Kubernetes alre
 * Explicitly opinionated
 * Operationally boring
 
+This document outlines the design principles and philosophy that guide Stark Orchestrator's development.
+
 ---
 
 ## Core Principles
@@ -27,34 +29,73 @@ The orchestrator continuously reconciles:
 
 If reality diverges from intent, Stark converges it back.
 
-This applies to:
+### 2. Isomorphic First
 
-* Pods
-* Deployments
-* Nodes
-* Packs
+> Write once, deploy anywhere.
 
-There is no concept of "fire and forget" execution. Everything is reconciled.
+The same code should run identically in Node.js and browsers. The orchestrator abstracts runtime differences, not the developer.
 
----
+**In practice:**
+- Pack bundles are environment-agnostic
+- Runtime adapters handle platform specifics
+- Core logic is shared between all environments
 
-### 2. Packs Are the Unit of Truth
+### 2. Kubernetes-Inspired, JavaScript-Native
 
-A **pack** is a self-contained execution unit.
+> Borrow proven concepts, adapt for JavaScript.
 
-A pack:
+We adopt Kubernetes patterns that work well:
+- Pods, Nodes, Namespaces
+- Labels and selectors
+- Taints and tolerations
+- Resource requests and limits
 
-* Encapsulates its own startup and readiness semantics
-* Owns its runtime behavior
-* Defines what it means to be "healthy"
+But we simplify for JavaScript:
+- No YAML—use CLI flags or JSON
+- No containers—just JavaScript bundles
+- No complex networking—WebSockets handle everything
 
-If a pack is running, it is considered ready.
+### 3. Declarative State Management
 
-Stark does not attempt to introspect or second-guess user code. This keeps the boundary between orchestrator and workload clear and explicit.
+> Describe what you want, not how to get there.
 
----
+Deployments are declarative resources. You specify:
+- Desired replica count
+- Scheduling constraints
+- Resource requirements
 
-### 3. Failure Is Normal
+Stark ensures reality matches your declaration.
+
+### 4. Built-in Observability
+
+> If you can't see it, you can't fix it.
+
+All services emit structured JSON logs with consistent fields:
+- `timestamp`
+- `level`
+- `service`
+- `nodeId`
+- `podId`
+- `message`
+
+Real-time WebSocket updates provide immediate visibility into system state.
+
+### 5. Security by Default
+
+> Least privilege, always.
+
+Role-based access control (RBAC) is not optional:
+
+| Role | Capabilities |
+|------|-------------|
+| **admin** | Full access, manage all resources |
+| **user** | Self-service, manage own resources |
+| **node** | Node agents, update assigned pods |
+| **viewer** | Read-only access |
+
+Pack visibility (private/public) controls deployment permissions.
+
+### 6. Failure Is Normal
 
 Failures are not exceptional — they are expected.
 
@@ -72,9 +113,7 @@ When failure occurs:
 
 Stark favors **automatic recovery** over manual intervention.
 
----
-
-### 4. Isolation Over Cleverness
+### 7. Isolation Over Cleverness
 
 Stark prefers **process boundaries** and operating-system primitives over complex in-process abstractions.
 
@@ -86,69 +125,70 @@ Isolation is achieved through:
 
 This makes failure domains obvious and predictable.
 
----
+### 8. Graceful Degradation
 
-### 5. Minimal Ceremony, Maximum Clarity
+> Fail safely, recover automatically.
 
-Stark avoids unnecessary abstraction layers.
+The system is designed to handle failures:
+- **Node failures**: Pods are rescheduled (with deployments)
+- **Pod crashes**: Crash-loop protection prevents infinite retries
+- **Bad versions**: Automatic rollback after consecutive failures
+- **Network issues**: Heartbeat detection identifies offline nodes
 
-There are:
+### 7. Developer Experience First
 
-* No hidden side effects
-* No implicit magic
-* No dynamic rewriting of user intent
+> The CLI should feel natural.
 
-If something happens, it should be explainable by:
+Commands follow intuitive patterns:
+```bash
+stark <resource> <action> [name] [options]
+```
 
-* Desired state
-* Current state
-* Reconciliation logic
+Examples:
+- `stark pod create --pack my-app`
+- `stark node list`
+- `stark deployment scale my-app --replicas 5`
 
-This makes Stark debuggable by humans.
+## Architectural Principles
 
----
+### Separation of Concerns
 
-### 6. Convergence Beats Perfection
+```
+┌─────────────┐    ┌─────────────┐    ┌─────────────┐
+│    Core     │    │   Server    │    │   Runtimes  │
+│  (Logic)    │    │   (API)     │    │  (Adapters) │
+└─────────────┘    └─────────────┘    └─────────────┘
+      │                  │                   │
+      └──────────────────┼───────────────────┘
+                         │
+                   ┌─────────────┐
+                   │   Shared    │
+                   │  (Types)    │
+                   └─────────────┘
+```
 
-Stark does not promise zero downtime, perfect scheduling, or global optimality.
+- **Core**: Pure logic, no I/O
+- **Server**: HTTP/WebSocket handling
+- **Runtimes**: Platform-specific adapters
+- **Shared**: Type definitions and utilities
 
-Instead, it promises:
+### Reactive State Propagation
 
-* Deterministic reconciliation
-* Eventual convergence
-* Predictable behavior under stress
+State changes flow reactively through the system:
 
-A system that converges reliably is more valuable than one that is theoretically optimal.
+1. User creates a pod via API
+2. Server updates database
+3. Database triggers real-time event
+4. Node receives pod assignment via WebSocket
+5. Node executor runs the pack
+6. Status updates flow back up
 
----
+### Versioned Everything
 
-### 7. Observability Is a First-Class Concern
-
-Stark treats observability as core infrastructure, not an add-on.
-
-This includes:
-
-* Structured JSON logs
-* Explicit lifecycle events
-* Metrics describing system behavior
-
-If an operator cannot explain what Stark is doing, Stark has failed.
-
----
-
-### 8. Explicit Over Implicit Scaling
-
-Scaling decisions in Stark are intentional.
-
-Users define:
-
-* Resource requests
-* Limits
-* Scheduling constraints
-
-Stark enforces these constraints rather than inferring intent.
-
-Automatic behavior exists only where it is deterministic and explainable.
+All deployable artifacts are versioned:
+- Packs have semver versions
+- Pods track their pack version
+- Rollbacks are instant (version already exists)
 
 ---
 
@@ -205,3 +245,18 @@ If a failure cannot be reasoned about, the system needs improvement.
 Stark values boring correctness over clever solutions.
 
 That is the philosophy.
+
+---
+
+## TODO: Additional Philosophy Topics
+
+<!-- TODO: Document testing philosophy -->
+<!-- TODO: Explain backward compatibility commitments -->
+<!-- TODO: Add section on community and contribution philosophy -->
+<!-- TODO: Document performance vs simplicity tradeoffs -->
+
+## Related Reading
+
+- [Why it Exists](Why-it-Exists) - The problems Stark solves
+- [Mental Model](Mental-Model) - How to think about Stark
+- [Contributing Guide](Contributing-Guide) - How to contribute
