@@ -21,6 +21,7 @@
   * [CLI Reference](CLI-Reference)
   * [API Reference](API-Reference)
   * [Event Schema](Event-Schema)           <!-- optional -->
+  * [Chaos Testing](Chaos-Testing)
 * **Advanced Topics**
   * [Scheduling & Policies](Scheduling-Policies)
   * [Metrics & Observability](Metrics-and-Observability)
