@@ -35,8 +35,11 @@ Source Code → Bundle → Register → (stored in registry)
 # Bundle a pack from source
 stark pack bundle ./src/my-app --out ./bundle.js
 
-# Register a pack
-stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node
+# Register a pack without prompting for Node.js version
+stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node -y
+
+# Register with minimum Node.js version requirement
+stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node --min-node-version 20.0.0
 
 # List all packs
 stark pack list
@@ -97,7 +100,7 @@ stark pod delete <pod-id>
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                    Pack Registry                         │
+│                    Pack Registry                        │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐      │
 │  │ my-app:1.0.0│  │ my-app:1.1.0│  │ my-app:2.0.0│      │
 │  └─────────────┘  └─────────────┘  └─────────────┘      │
@@ -105,7 +108,7 @@ stark pod delete <pod-id>
                             │
                             ▼ (creates instances)
 ┌─────────────────────────────────────────────────────────┐
-│                       Pods                               │
+│                       Pods                              │
 │  ┌─────────────────┐  ┌─────────────────┐               │
 │  │ Pod A           │  │ Pod B           │               │
 │  │ pack: my-app    │  │ pack: my-app    │               │

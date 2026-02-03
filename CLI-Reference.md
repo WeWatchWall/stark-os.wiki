@@ -123,12 +123,28 @@ stark pack register <bundle> --name <name> --ver <version> --runtime <runtime>
 | `--ver, -V` | Pack version (semver) | (required) |
 | `--runtime, -r` | Runtime type: `node` or `browser` | (required) |
 | `--visibility` | Visibility: `private` or `public` | `private` |
+| `--min-node-version` | Minimum Node.js version required | - |
+| `-y, --yes` | Skip confirmation prompts | `false` |
+
+> **Note:** For Node.js runtime packs, if `--min-node-version` is not specified, you will be prompted to confirm using your current system Node.js version. Use `-y` to skip the prompt (no minimum version will be set).
 
 **Examples:**
 
 ```bash
 # Register a private Node.js pack
 stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node
+
+# Explicit version requirement
+stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node --min-node-version 20.0.0
+
+# Without version - prompts for confirmation
+stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node
+# ⚠ No minimum Node.js version specified.
+# ℹ Current system Node.js version: 22.5.1
+# Use current Node.js version (22.5.1) as minimum? [y/N]
+
+# Skip prompt (no minimum version set)
+stark pack register ./bundle.js --name my-app --ver 1.0.0 --runtime node -y
 
 # Register a public browser pack
 stark pack register ./ui-bundle.js --name my-ui --ver 1.0.0 --runtime browser --visibility public
