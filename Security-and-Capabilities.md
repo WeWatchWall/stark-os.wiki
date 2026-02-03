@@ -5,10 +5,13 @@ This document covers authentication, authorization, and security features in Sta
 ## Overview
 
 Stark provides security through:
+
 - **Authentication** - User identity verification via Supabase Auth
 - **Authorization** - Role-based access control (RBAC)
 - **Ownership Model** - Resource isolation between users
 - **Transport Security** - HTTPS/WSS encryption
+
+Stark enforces resource & lifecycle boundaries, not security isolation.
 
 ## Authentication
 
@@ -66,7 +69,7 @@ Tokens are automatically:
 | Create pods | ✅ | ✅ | ❌ | ❌ |
 | Manage own nodes | ✅ | ✅ | ✅ | ❌ |
 | View resources | ✅ | ✅ | ✅ | ✅ |
-| Update pod status | ✅ | ❌ | ✅ | ❌ |
+| Update own pod status | ✅ | ✅ | ✅ | ❌ |
 
 ### Assigning Roles
 

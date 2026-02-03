@@ -1,323 +1,449 @@
 # Event Schema
 
-This document describes the event types and schemas used throughout Stark Orchestrator for real-time communication and state synchronization.
+This document describes the unified event system used throughout Stark Orchestrator for debugging, UI timelines, audits, and real-time communication.
 
 ## Overview
 
-Stark uses events for:
-- **WebSocket communication** between nodes and orchestrator
-- **Real-time state updates** for UI and monitoring
-- **Audit logging** for compliance and debugging
+**Events are first-class data** in Stark Orchestrator. Unlike simple logs, events are:
+- **Structured** — Consistent schema for all event types
+- **Queryable** — Filter by category, severity, resource, namespace, time range
+- **Persistent** — Stored in database for audit trails and debugging
+- **Real-time** — Streamed via WebSocket for live updates
+- **Actionable** — Used for UI timelines, alerting, and automation
+
+### Key Event Types
+
+| Category | Example Events |
+|----------|----------------|
+| **Pod** | `PodScheduled`, `PodFailed`, `PodRestarted`, `PodEvicted` |
+| **Node** | `NodeLost`, `NodeRecovered`, `NodeRegistered`, `NodeDraining` |
+| **Deployment** | `DeploymentScaled`, `DeploymentRollback`, `DeploymentFailed` |
+| **Pack** | `PackPublished`, `PackVersionDeprecated` |
+| **System** | `ClusterStarted`, `ConfigChanged` |
+| **Auth** | `UserLoggedIn`, `PermissionDenied` |
+| **Scheduler** | `SchedulingCycleCompleted`, `NoNodesAvailable` |
 
 ## Event Structure
 
-All events follow a consistent structure:
+All events follow a consistent structure stored in the `events` table:
 
 ```typescript
 interface StarkEvent {
-  type: string;           // Event type identifier
-  timestamp: string;      // ISO 8601 timestamp
-  payload: object;        // Event-specific data
-  metadata?: {
-    source?: string;      // Event source (server, node, client)
-    correlationId?: string; // Request correlation ID
-    userId?: string;      // Acting user ID
-  }
+  // Identification
+  id: string;                    // Unique event ID
+  eventType: string;             // e.g., 'PodScheduled', 'NodeLost'
+  category: EventCategory;       // 'pod' | 'node' | 'pack' | 'deployment' | 'system' | 'auth' | 'scheduler'
+  severity: EventSeverity;       // 'info' | 'warning' | 'error' | 'critical'
+  
+  // Resource (polymorphic)
+  resourceId?: string;           // Primary resource ID
+  resourceType?: string;         // 'pod', 'node', 'pack', etc.
+  resourceName?: string;         // Human-readable name
+  namespace?: string;            // Namespace context
+  
+  // Actor
+  actorId?: string;              // Who caused the event
+  actorType: EventActorType;     // 'user' | 'system' | 'scheduler' | 'node'
+  
+  // Details
+  reason?: string;               // Short reason code
+  message?: string;              // Human-readable description
+  previousState?: object;        // State before event
+  newState?: object;             // State after event
+  
+  // Related resource
+  relatedResourceId?: string;    // e.g., node for pod events
+  relatedResourceType?: string;
+  relatedResourceName?: string;
+  
+  // Metadata
+  metadata: Record<string, unknown>;
+  source: EventSource;           // 'server' | 'node' | 'client' | 'scheduler'
+  correlationId?: string;        // For tracing
+  timestamp: Date;
 }
 ```
 
-## Node Events
+## Severity Levels
 
-### `node:register`
-
-Sent by nodes to register with the orchestrator.
-
-```json
-{
-  "type": "node:register",
-  "timestamp": "2026-02-02T10:00:00.000Z",
-  "payload": {
-    "name": "my-node",
-    "runtimeType": "node",
-    "labels": {
-      "env": "production",
-      "tier": "backend"
-    },
-    "taints": [
-      {"key": "dedicated", "value": "gpu", "effect": "NoSchedule"}
-    ],
-    "allocatable": {
-      "cpu": 2000,
-      "memory": 4096,
-      "pods": 20
-    }
-  }
-}
-```
-
-### `node:registered`
-
-Sent by orchestrator confirming registration.
-
-```json
-{
-  "type": "node:registered",
-  "timestamp": "2026-02-02T10:00:01.000Z",
-  "payload": {
-    "nodeId": "node-uuid",
-    "name": "my-node"
-  }
-}
-```
-
-### `node:heartbeat`
-
-Periodic health signal from nodes.
-
-```json
-{
-  "type": "node:heartbeat",
-  "timestamp": "2026-02-02T10:00:15.000Z",
-  "payload": {
-    "nodeId": "node-uuid",
-    "status": "ready",
-    "runningPods": ["pod-1", "pod-2"],
-    "resources": {
-      "usedCpu": 500,
-      "usedMemory": 1024
-    }
-  }
-}
-```
-
-### `node:offline`
-
-Emitted when a node stops responding.
-
-```json
-{
-  "type": "node:offline",
-  "timestamp": "2026-02-02T10:01:00.000Z",
-  "payload": {
-    "nodeId": "node-uuid",
-    "name": "my-node",
-    "lastHeartbeat": "2026-02-02T10:00:15.000Z"
-  }
-}
-```
+| Level | Description | Examples |
+|-------|-------------|----------|
+| `info` | Normal operations | `PodCreated`, `NodeRegistered`, `PodStarted` |
+| `warning` | Degraded state, attention needed | `PodEvicted`, `NodeDraining`, `NodeLost` |
+| `error` | Failure occurred | `PodFailed`, `ScheduleFailed`, `DeploymentFailed` |
+| `critical` | Immediate attention required | Cluster-wide failures, data loss risks |
 
 ## Pod Events
 
-### `pod:created`
+### `PodCreated`
 
-Emitted when a pod is created.
+Emitted when a new pod is created.
 
 ```json
 {
-  "type": "pod:created",
-  "timestamp": "2026-02-02T10:00:00.000Z",
-  "payload": {
-    "podId": "pod-uuid",
+  "eventType": "PodCreated",
+  "category": "pod",
+  "severity": "info",
+  "resourceId": "pod-uuid",
+  "resourceType": "pod",
+  "resourceName": "my-app-abc123",
+  "namespace": "default",
+  "reason": "PodCreated",
+  "message": "Pod created",
+  "newState": { "status": "pending" },
+  "metadata": {
     "packName": "my-app",
-    "packVersion": "1.0.0",
-    "namespace": "default",
-    "status": "pending"
+    "packVersion": "1.0.0"
   }
 }
 ```
 
-### `pod:scheduled`
+### `PodScheduled`
 
 Emitted when a pod is assigned to a node.
 
 ```json
 {
-  "type": "pod:scheduled",
-  "timestamp": "2026-02-02T10:00:01.000Z",
-  "payload": {
-    "podId": "pod-uuid",
-    "nodeId": "node-uuid",
-    "nodeName": "my-node"
-  }
+  "eventType": "PodScheduled",
+  "category": "pod",
+  "severity": "info",
+  "resourceId": "pod-uuid",
+  "resourceType": "pod",
+  "resourceName": "my-app-abc123",
+  "namespace": "default",
+  "reason": "Scheduled",
+  "message": "Pod scheduled to node worker-1",
+  "previousState": { "status": "pending" },
+  "newState": { "status": "scheduled" },
+  "relatedResourceId": "node-uuid",
+  "relatedResourceType": "node",
+  "relatedResourceName": "worker-1"
 }
 ```
 
-### `pod:assign`
+### `PodFailed`
 
-Sent to nodes when they should start a pod.
+Emitted when a pod fails with an error.
 
 ```json
 {
-  "type": "pod:assign",
-  "timestamp": "2026-02-02T10:00:01.000Z",
-  "payload": {
-    "podId": "pod-uuid",
-    "packName": "my-app",
-    "packVersion": "1.0.0",
-    "packContent": "<base64-encoded-bundle>",
-    "config": {
-      "env": {},
-      "resources": {"cpu": 500, "memory": 256}
-    }
+  "eventType": "PodFailed",
+  "category": "pod",
+  "severity": "error",
+  "resourceId": "pod-uuid",
+  "resourceType": "pod",
+  "resourceName": "my-app-abc123",
+  "namespace": "default",
+  "reason": "OOMKilled",
+  "message": "Container killed due to memory limit",
+  "previousState": { "status": "running" },
+  "newState": { "status": "failed" },
+  "relatedResourceId": "node-uuid",
+  "relatedResourceType": "node",
+  "metadata": {
+    "exitCode": 137,
+    "memoryLimit": 256
   }
 }
 ```
 
-### `pod:status`
+### `PodRestarted`
 
-Sent by nodes to report pod status changes.
+Emitted when a pod is restarted.
 
 ```json
 {
-  "type": "pod:status",
-  "timestamp": "2026-02-02T10:00:02.000Z",
-  "payload": {
-    "podId": "pod-uuid",
-    "status": "running",
-    "message": "Pod started successfully",
-    "startedAt": "2026-02-02T10:00:02.000Z"
+  "eventType": "PodRestarted",
+  "category": "pod",
+  "severity": "info",
+  "resourceId": "pod-uuid",
+  "resourceType": "pod",
+  "resourceName": "my-app-abc123",
+  "namespace": "default",
+  "reason": "Restarted",
+  "message": "Pod restarted",
+  "metadata": {
+    "restartCount": 3
   }
 }
 ```
 
-### `pod:stop`
+### `PodEvicted`
 
-Sent to nodes to stop a pod.
+Emitted when a pod is evicted from a node.
 
 ```json
 {
-  "type": "pod:stop",
-  "timestamp": "2026-02-02T11:00:00.000Z",
-  "payload": {
-    "podId": "pod-uuid",
-    "reason": "user-requested",
-    "gracePeriodSeconds": 30
-  }
+  "eventType": "PodEvicted",
+  "category": "pod",
+  "severity": "warning",
+  "resourceId": "pod-uuid",
+  "resourceType": "pod",
+  "resourceName": "my-app-abc123",
+  "namespace": "default",
+  "reason": "NodeDrain",
+  "message": "Pod evicted due to node drain",
+  "previousState": { "status": "running" },
+  "newState": { "status": "evicted" },
+  "relatedResourceId": "node-uuid",
+  "relatedResourceType": "node"
 }
 ```
 
-### `pod:terminated`
+### Other Pod Events
 
-Emitted when a pod terminates.
+- `PodStarting` — Pod is starting up
+- `PodRunning` — Pod is now running
+- `PodStopped` — Pod stopped normally
+- `PodRolledBack` — Pod rolled back to previous version
+- `PodScaled` — Pod replicas changed
+- `PodUpdated` — Pod configuration updated
+- `PodDeleted` — Pod was deleted
+- `PodScheduleFailed` — Scheduling failed (no suitable node)
+
+## Node Events
+
+### `NodeRegistered`
+
+Emitted when a node registers with the orchestrator.
 
 ```json
 {
-  "type": "pod:terminated",
-  "timestamp": "2026-02-02T11:00:05.000Z",
-  "payload": {
-    "podId": "pod-uuid",
-    "status": "succeeded",
-    "exitCode": 0,
-    "terminatedAt": "2026-02-02T11:00:05.000Z"
+  "eventType": "NodeRegistered",
+  "category": "node",
+  "severity": "info",
+  "resourceId": "node-uuid",
+  "resourceType": "node",
+  "resourceName": "worker-1",
+  "reason": "NodeRegistered",
+  "message": "Node registered with orchestrator",
+  "newState": { "status": "ready" },
+  "metadata": {
+    "runtimeType": "node",
+    "labels": { "env": "production" },
+    "allocatable": { "cpu": 2000, "memory": 4096, "pods": 20 }
   }
 }
 ```
 
-### `pod:failed`
+### `NodeLost`
 
-Emitted when a pod fails.
+Emitted when a node stops responding (heartbeat timeout or disconnect).
 
 ```json
 {
-  "type": "pod:failed",
-  "timestamp": "2026-02-02T10:00:05.000Z",
-  "payload": {
-    "podId": "pod-uuid",
-    "status": "failed",
-    "reason": "execution-error",
-    "message": "Uncaught exception: TypeError",
-    "exitCode": 1
+  "eventType": "NodeLost",
+  "category": "node",
+  "severity": "warning",
+  "resourceId": "node-uuid",
+  "resourceType": "node",
+  "resourceName": "worker-1",
+  "reason": "HeartbeatTimeout",
+  "message": "Node lost: worker-1",
+  "previousState": { "status": "ready" },
+  "newState": { "status": "offline" },
+  "metadata": {
+    "lastHeartbeat": "2026-02-03T10:00:15.000Z",
+    "runtimeType": "node"
   }
 }
 ```
 
-## Pack Events
+### `NodeRecovered`
 
-### `pack:registered`
-
-Emitted when a new pack version is registered.
+Emitted when a previously offline node reconnects.
 
 ```json
 {
-  "type": "pack:registered",
-  "timestamp": "2026-02-02T10:00:00.000Z",
-  "payload": {
-    "packId": "pack-uuid",
-    "name": "my-app",
-    "version": "1.2.0",
-    "runtime": "node",
-    "visibility": "private",
-    "ownerId": "user-uuid"
-  }
+  "eventType": "NodeRecovered",
+  "category": "node",
+  "severity": "info",
+  "resourceId": "node-uuid",
+  "resourceType": "node",
+  "resourceName": "worker-1",
+  "reason": "HeartbeatRestored",
+  "message": "Node recovered: worker-1",
+  "previousState": { "status": "offline" },
+  "newState": { "status": "ready" }
 }
 ```
+
+### Other Node Events
+
+- `NodeReady` — Node is ready to accept pods
+- `NodeDraining` — Node is being drained
+- `NodeDrained` — Node drain completed
+- `NodeCordoned` — Node marked unschedulable
+- `NodeUncordoned` — Node marked schedulable again
+- `NodeDeleted` — Node was removed
+- `NodeResourcePressure` — Node has resource pressure
 
 ## Deployment Events
 
-### `deployment:created`
-
-Emitted when a deployment is created.
+### `DeploymentCreated`
 
 ```json
 {
-  "type": "deployment:created",
-  "timestamp": "2026-02-02T10:00:00.000Z",
-  "payload": {
-    "deploymentId": "deployment-uuid",
-    "name": "my-deployment",
-    "packName": "my-app",
-    "replicas": 3,
-    "namespace": "default"
-  }
+  "eventType": "DeploymentCreated",
+  "category": "deployment",
+  "severity": "info",
+  "resourceId": "deployment-uuid",
+  "resourceType": "deployment",
+  "resourceName": "my-deployment",
+  "namespace": "default",
+  "reason": "Created",
+  "message": "Deployment created with 3 replicas"
 }
 ```
 
-### `deployment:scaled`
-
-Emitted when a deployment is scaled.
+### `DeploymentRollback`
 
 ```json
 {
-  "type": "deployment:scaled",
-  "timestamp": "2026-02-02T11:00:00.000Z",
-  "payload": {
-    "deploymentId": "deployment-uuid",
-    "name": "my-deployment",
-    "previousReplicas": 3,
-    "newReplicas": 5
-  }
-}
-```
-
-### `deployment:rollback`
-
-Emitted when a deployment rolls back.
-
-```json
-{
-  "type": "deployment:rollback",
-  "timestamp": "2026-02-02T12:00:00.000Z",
-  "payload": {
-    "deploymentId": "deployment-uuid",
-    "name": "my-deployment",
-    "fromVersion": "1.2.0",
-    "toVersion": "1.1.0",
-    "reason": "consecutive-failures",
+  "eventType": "DeploymentRollback",
+  "category": "deployment",
+  "severity": "warning",
+  "resourceId": "deployment-uuid",
+  "resourceType": "deployment",
+  "resourceName": "my-deployment",
+  "namespace": "default",
+  "reason": "ConsecutiveFailures",
+  "message": "Deployment rolled back from v1.2.0 to v1.1.0",
+  "previousState": { "version": "1.2.0" },
+  "newState": { "version": "1.1.0" },
+  "metadata": {
     "failureCount": 3
   }
 }
 ```
 
-## TODO: Complete Event Documentation
+## Querying Events
 
-<!-- TODO: Document auth events (login, logout, token refresh) -->
-<!-- TODO: Document namespace events -->
-<!-- TODO: Document error events -->
-<!-- TODO: Document metrics events -->
-<!-- TODO: Add event subscription patterns -->
-<!-- TODO: Document event filtering and querying -->
+### REST API
+
+```bash
+# Get events for a pod
+GET /api/events?resourceType=pod&resourceId=<pod-id>
+
+# Get critical events from last hour
+GET /api/events?severity=error,critical&since=2026-02-03T09:00:00Z
+
+# Get namespace timeline
+GET /api/events?namespace=production&limit=100
+
+# Get node events
+GET /api/events?category=node&limit=50
+```
+
+### TypeScript SDK
+
+```typescript
+import { queryEvents, getPodEvents, getCriticalEvents } from '@stark-o/server';
+
+// Query with filters
+const result = await queryEvents({
+  category: 'pod',
+  namespace: 'production',
+  severity: ['error', 'warning'],
+  since: new Date(Date.now() - 60 * 60 * 1000), // Last hour
+  limit: 100,
+});
+
+// Get pod timeline
+const { events } = await getPodEvents('pod-uuid');
+
+// Get critical events for alerting
+const { events: critical } = await getCriticalEvents(
+  new Date(Date.now() - 60 * 60 * 1000) // Since 1 hour ago
+);
+```
+
+## Emitting Events
+
+Events are automatically emitted by database triggers when resources change state. You can also emit events programmatically:
+
+```typescript
+import { emitPodEvent, emitNodeEvent, emitEvent } from '@stark-o/server';
+
+// Emit a pod event
+await emitPodEvent({
+  eventType: 'PodFailed',
+  podId: 'pod-uuid',
+  podName: 'my-app-abc123',
+  namespace: 'default',
+  severity: 'error',
+  reason: 'OOMKilled',
+  message: 'Container killed due to memory limit',
+  previousStatus: 'running',
+  newStatus: 'failed',
+  nodeId: 'node-uuid',
+  nodeName: 'worker-1',
+  metadata: { exitCode: 137 },
+});
+
+// Emit a node event
+await emitNodeEvent({
+  eventType: 'NodeLost',
+  nodeId: 'node-uuid',
+  nodeName: 'worker-1',
+  severity: 'warning',
+  reason: 'HeartbeatTimeout',
+  message: 'Node stopped responding',
+});
+
+// Emit a generic event
+await emitEvent({
+  eventType: 'ConfigChanged',
+  category: 'system',
+  severity: 'info',
+  reason: 'ConfigUpdate',
+  message: 'Cluster configuration updated',
+  actorId: 'user-uuid',
+});
+```
+
+## Event Reasons
+
+Common reason codes for categorizing events:
+
+### Pod Reasons
+| Reason | Description |
+|--------|-------------|
+| `Scheduled` | Pod assigned to node |
+| `ScheduleFailed` | No suitable node found |
+| `NoNodesAvailable` | No nodes available |
+| `InsufficientResources` | Not enough resources |
+| `TaintNotTolerated` | Node taint not tolerated |
+| `Started` | Pod started running |
+| `Failed` | Pod execution failed |
+| `OOMKilled` | Out of memory |
+| `CrashLoopBackOff` | Repeated crashes |
+| `Evicted` | Pod evicted |
+| `NodeDrain` | Evicted due to node drain |
+| `Preempted` | Preempted by higher priority pod |
+
+### Node Reasons
+| Reason | Description |
+|--------|-------------|
+| `Registered` | Node registered |
+| `HeartbeatTimeout` | Heartbeat not received |
+| `HeartbeatRestored` | Heartbeat resumed |
+| `Ready` | Node ready |
+| `Cordoned` | Marked unschedulable |
+| `Draining` | Being drained |
+| `MemoryPressure` | Low memory |
+| `DiskPressure` | Low disk space |
+
+## Migration from pod_history
+
+The previous `pod_history` table has been superseded by the unified `events` table. A compatibility view `pod_history_compat` is available for backwards compatibility:
+
+```sql
+SELECT * FROM pod_history_compat WHERE pod_id = 'pod-uuid';
+```
 
 ## Related Topics
 
 - [API Reference](API-Reference) - REST and WebSocket APIs
-- [Metrics and Observability](Metrics-and-Observability) - Monitoring events
+- [Metrics and Observability](Metrics-and-Observability) - Monitoring and metrics
+- [Glossary](Glossary) - Terminology definitions
