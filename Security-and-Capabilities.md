@@ -125,6 +125,81 @@ stark pack register ./bundle.js --name shared-pack --ver 1.0.0 --runtime node --
 
 This ensures users can't run arbitrary code on each other's nodes.
 
+## Trusted Packs and Trusted Nodes
+
+Stark Orchestrator implements a trust boundary model that controls which packs can run on which nodes. This ensures that privileged system-level workloads only execute on infrastructure controlled by administrators.
+
+### Pack Namespaces
+
+Packs belong to one of two namespaces, defining their trust level:
+
+| Namespace | Description | Who Can Register | Capabilities |
+|-----------|-------------|------------------|--------------|
+| `user` | Default namespace | Any authenticated user | Scoped access, self-lifecycle only, resource-capped |
+| `system` | Privileged namespace | Admin users only | Cluster-wide access, manage packs, subscribe to global events |
+
+```bash
+# Register a user pack (default)
+stark pack register ./bundle.js --name my-pack --ver 1.0.0 --runtime node
+
+# Register a system pack (admin only)
+stark pack register ./bundle.js --name cluster-monitor --ver 1.0.0 --runtime node --namespace system
+```
+
+### Trusted Nodes
+
+Nodes are marked as **trusted** based on who registers them:
+
+| Registrant | Node Trusted Status | Can Run System Packs |
+|------------|---------------------|----------------------|
+| Admin user | `trusted: true` | ✅ Yes |
+| Regular user | `trusted: false` | ❌ No |
+
+When an admin registers a node, it automatically becomes trusted and can execute system namespace packs. Nodes registered by non-admin users are untrusted and can only run user namespace packs.
+
+```bash
+# Admin registers a trusted node
+stark node agent start --name admin-node    # trusted: true
+
+# Regular user registers an untrusted node
+stark node agent start --name user-node     # trusted: false
+```
+
+### Scheduling Rules
+
+The pod scheduler enforces the trust boundary:
+
+| Pack Namespace | Node Trust | Scheduling Allowed |
+|----------------|------------|-------------------|
+| `user` | Any | ✅ Scheduled normally |
+| `system` | Trusted | ✅ Scheduled to trusted node |
+| `system` | Untrusted | ❌ Rejected - no compatible nodes |
+
+System packs can **only** run on trusted nodes. If no trusted nodes are available with sufficient resources, system pods will remain pending.
+
+### Trust Model Benefits
+
+1. **Privilege Separation** - System workloads isolated to admin-controlled infrastructure
+2. **Defense in Depth** - Multiple layers of access control (RBAC + trust)
+3. **Transparent Policy** - Trust derived from registration, not runtime checks
+4. **Resource Protection** - User nodes protected from privileged workloads
+
+### Checking Trust Status
+
+```bash
+# View node trust status
+stark node list
+# NAME          RUNTIME  STATUS  TRUSTED  PODS
+# admin-node    node     online  true     2/10
+# user-node     node     online  false    1/10
+
+# View pack namespace
+stark pack list
+# NAME            VERSION  RUNTIME  NAMESPACE
+# my-pack         1.0.0    node     user
+# cluster-monitor 1.0.0    node     system
+```
+
 ## Transport Security
 
 ### HTTPS
