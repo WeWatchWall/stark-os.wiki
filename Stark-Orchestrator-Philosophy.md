@@ -215,7 +215,7 @@ Stark intentionally trades:
 * Implicit behavior → for explicit intent
 * Feature breadth → for conceptual simplicity
 
-These tradeoffs are not accidental.
+These tradeoffs are not accidental. Stark prioritizes explicit authority, convergence, and operator clarity over implicit magic
 
 ---
 
