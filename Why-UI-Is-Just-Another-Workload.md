@@ -22,7 +22,8 @@ UI:
 These are not UI problems — they are *workload problems*.
 
 So Stark schedules UI the same way it schedules everything else.
-Stark OS currently operates in a trusted mode. All UI packs run with root capabilities. Capability scoping is planned but not enforced.
+
+Stark OS currently operates UI packages in a trusted mode. All UI packs run with root capabilities. Capability scoping is planned but not enforced.
 
 ---
 
