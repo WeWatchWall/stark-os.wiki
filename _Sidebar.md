@@ -11,6 +11,7 @@
   * [What Runs as a Pod and Why](What-Runs-as-a-Pod-and-Why)
   * [Why UI Is Just Another Workload](Why-UI-Is-Just-Another-Workload)
   * [Packs vs Pods](Packs-vs-Pods)      <!-- create if needed -->
+  * [Root Package Execution Contract](Root-Package-Execution-Contract)
 * **Tutorials**
   * [Deploying Your First Pod](Tutorial-Deploying-First-Pod)   <!-- optional -->
   * [Writing a Pack](Tutorial-Writing-a-Pack)                  <!-- optional -->
