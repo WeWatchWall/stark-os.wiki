@@ -61,6 +61,9 @@ stark chaos disable
 | `chaos kill connection <id>` | Kill a specific connection |
 | `chaos pause` | Pause a connection (network freeze) |
 | `chaos resume` | Resume a paused connection |
+| `chaos ban` | Ban a node (sever connection and block reconnection) |
+| `chaos unban` | Unban a node (allow reconnection) |
+| `chaos banned` | List banned nodes |
 | `chaos partition create` | Create a network partition |
 | `chaos partition list` | List active partitions |
 | `chaos partition remove <id>` | Remove a partition |
@@ -259,6 +262,69 @@ stark chaos resume --node <nodeId>
 |--------|-------------|
 | `-n, --node <nodeId>` | Target node ID |
 | `-c, --connection <connectionId>` | Target connection ID |
+
+---
+
+## Node Banning
+
+Ban nodes to completely sever their WebSocket connection AND block any reconnection attempts. Unlike `pause` which queues messages for later delivery, `ban` cuts off the node entirely.
+
+### `chaos ban`
+
+Ban a node - severs the WebSocket and blocks reconnection.
+
+```bash
+stark chaos ban --node <nodeId>
+```
+
+| Option | Description |
+|--------|-------------|
+| `-n, --node <nodeId>` | Target node ID (required) |
+| `-d, --duration <ms>` | Auto-unban after duration |
+
+**Examples:**
+
+```bash
+# Ban indefinitely
+stark chaos ban --node production-node-1
+
+# Ban for 30 seconds
+stark chaos ban --node production-node-1 --duration 30000
+```
+
+### `chaos unban`
+
+Unban a node, allowing it to reconnect.
+
+```bash
+stark chaos unban --node <nodeId>
+```
+
+| Option | Description |
+|--------|-------------|
+| `-n, --node <nodeId>` | Target node ID (required) |
+
+### `chaos banned`
+
+List all currently banned nodes.
+
+```bash
+stark chaos banned
+```
+
+**Output includes:**
+- Node ID
+- When the node was banned
+- Auto-unban time (if set)
+
+### Pause vs Ban
+
+| Feature | Pause | Ban |
+|---------|-------|-----|
+| Messages | Queued for delivery on resume | Not queued - lost |
+| Connection | Kept open | Severed (terminated) |
+| Reconnection | N/A (still connected) | Blocked until unbanned |
+| Use case | Simulate network freeze | Simulate node blacklisting |
 
 ---
 
