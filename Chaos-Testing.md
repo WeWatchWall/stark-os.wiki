@@ -127,13 +127,16 @@ stark chaos scenarios
 
 | Scenario | Description |
 |----------|-------------|
-| `node-failure` | Simulates sudden node failure |
-| `network-partition` | Creates network split between nodes |
-| `split-brain` | Simulates cluster split-brain scenario |
-| `latency-spike` | Injects temporary latency spike |
-| `deployment-backoff` | Tests deployment retry/backoff |
-| `orchestrator-restart` | Simulates orchestrator restart |
-| `mass-disconnect` | Disconnects multiple nodes at once |
+| `node-loss` | Simulates node disappearing from the cluster |
+| `pod-crash` | Simulates pod crashes and failure conditions |
+| `heartbeat-delay` | Simulates slow or unreliable node heartbeats |
+| `scheduler-conflict` | Simulates scheduling conflicts and resource contention |
+| `deployment-backoff` | Tests deployment crash loops and rollback behavior |
+| `orchestrator-restart` | Tests orchestrator restart and state recovery |
+| `api-flakiness` | Simulates intermittent API and database failures |
+| `node-ban-reconciliation` | Tests ban→reschedule→unban with stale state cleanup |
+| `heartbeat-delay-convergence` | Tests heartbeat delays with convergence verification |
+| `deployment-shape-change` | Tests pod cleanup when deployment definition changes |
 
 ### `chaos run <scenario>`
 
@@ -160,6 +163,87 @@ stark chaos run latency-spike --option latencyMs=500 --option durationMs=30000
 # Run with timeout
 stark chaos run network-partition --timeout 60000
 ```
+
+---
+
+## Reconciliation Test Scenarios
+
+These scenarios verify that Stark converges to a single authoritative pod state under realistic failure and recovery conditions. They use precise timing derived from actual codebase constants.
+
+### Timing Constants Reference
+
+```
+HEARTBEAT_TIMEOUT_MS:   60,000ms  (node → SUSPECT)
+LEASE_TIMEOUT_MS:      120,000ms  (node → OFFLINE)
+HEALTH_CHECK_INTERVAL:  30,000ms
+RECONCILE_INTERVAL:     10,000ms
+RECONNECT_EXHAUSTION:  ~200,000ms (10 attempts × backoff)
+```
+
+### `node-ban-reconciliation`
+
+Tests node ban→reschedule→unban with stale state cleanup.
+
+```bash
+stark chaos run node-ban-reconciliation \
+  --option nodeAId=<id> \
+  --option nodeBId=<id> \
+  --option mode=standard
+```
+
+| Mode | Description |
+|------|-------------|
+| `standard` | Ban, wait for reschedule (~130s), unban, verify stale cleanup |
+| `fast_unban` | Unban before SUSPECT (30s) - pods should NOT move |
+| `late_unban` | Unban after reconnection exhausted (~230s) |
+
+**What to verify:**
+- Exactly ONE pod exists after convergence
+- Pod remains on NodeB (NOT reclaimed by NodeA)
+- If NodeA reports stale pod, orchestrator sends `pod:stop`
+
+### `heartbeat-delay-convergence`
+
+Tests heartbeat delays with explicit convergence verification.
+
+```bash
+stark chaos run heartbeat-delay-convergence \
+  --option nodeId=<id> \
+  --option delayMs=45000 \
+  --option durationMs=120000
+```
+
+| Delay | Expected Behavior |
+|-------|-------------------|
+| < 60s | Node stays ONLINE |
+| 60-120s | Node becomes SUSPECT |
+| > 120s | Node goes OFFLINE, pods rescheduled |
+
+**What to verify:**
+- No over-deployment (pod count never exceeds initial)
+- No duplicate pods created
+- System converges correctly after delay removed
+
+### `deployment-shape-change`
+
+Tests pod cleanup when deployment definition changes.
+
+```bash
+stark chaos run deployment-shape-change \
+  --option deploymentId=<id> \
+  --option changeType=scale_down \
+  --option newReplicas=1
+```
+
+| Change Type | Description |
+|-------------|-------------|
+| `scale_down` | Reduce replica count |
+| `daemonset_to_replica` | Convert DaemonSet (replicas=0) to fixed count |
+
+**What to verify:**
+- Orchestrator actively stops excess pods
+- No pods remain in permanent "stopping" state
+- Runtime and database converge within ~10s (reconcile interval)
 
 ---
 
