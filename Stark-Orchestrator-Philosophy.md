@@ -59,7 +59,7 @@ But we simplify for JavaScript:
 
 > Describe what you want, not how to get there.
 
-Deployments are declarative resources. You specify:
+Services are declarative resources. You specify:
 - Desired replica count
 - Scheduling constraints
 - Resource requirements
@@ -93,7 +93,7 @@ Role-based access control (RBAC) is not optional:
 | **node** | Node agents, update assigned pods |
 | **viewer** | Read-only access |
 
-Pack visibility (private/public) controls deployment permissions.
+Pack visibility (private/public) controls service permissions.
 
 ### 6. Failure Is Normal
 
@@ -108,7 +108,7 @@ Stark assumes:
 When failure occurs:
 
 * Pods are restarted
-* Deployments are reconciled
+* Services are reconciled
 * Desired state is restored automatically
 
 Stark favors **automatic recovery** over manual intervention.
@@ -130,7 +130,7 @@ This makes failure domains obvious and predictable.
 > Fail safely, recover automatically.
 
 The system is designed to handle failures:
-- **Node failures**: Pods are rescheduled (with deployments)
+- **Node failures**: Pods are rescheduled (with services)
 - **Pod crashes**: Crash-loop protection prevents infinite retries
 - **Bad versions**: Automatic rollback after consecutive failures
 - **Network issues**: Heartbeat detection identifies offline nodes
@@ -147,7 +147,7 @@ stark <resource> <action> [name] [options]
 Examples:
 - `stark pod create --pack my-app`
 - `stark node list`
-- `stark deployment scale my-app --replicas 5`
+- `stark service scale my-app --replicas 5`
 
 ## Architectural Principles
 

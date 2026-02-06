@@ -252,14 +252,14 @@ stark pod delete <pod-id>
 
 ---
 
-## Deployment Commands
+## Service Commands
 
-### `deployment create`
+### `service create`
 
-Create a managed deployment.
+Create a managed service.
 
 ```bash
-stark deployment create <name> --pack <pack-name> [options]
+stark service create <name> --pack <pack-name> [options]
 ```
 
 | Option | Description | Default |
@@ -268,7 +268,7 @@ stark deployment create <name> --pack <pack-name> [options]
 | `--ver, -V` | Pack version | latest |
 | `--namespace` | Target namespace | `default` |
 | `--replicas, -r` | Number of replicas (0 = all matching nodes) | `1` |
-| `--label, -l` | Deployment label (repeatable) | - |
+| `--label, -l` | Service label (repeatable) | - |
 | `--pod-label` | Label for created pods (repeatable) | - |
 | `--node-selector, -s` | Node selector (repeatable) | - |
 | `--toleration, -t` | Toleration (repeatable) | - |
@@ -279,66 +279,66 @@ stark deployment create <name> --pack <pack-name> [options]
 **Examples:**
 
 ```bash
-# Basic deployment with 3 replicas
-stark deployment create web-app --pack my-app --replicas 3
+# Basic service with 3 replicas
+stark service create web-app --pack my-app --replicas 3
 
 # DaemonSet mode (deploy to all matching nodes)
-stark deployment create gpu-worker --pack ml-pack --replicas 0 --node-selector gpu=true
+stark service create gpu-worker --pack ml-pack --replicas 0 --node-selector gpu=true
 
-# Auto-updating deployment
-stark deployment create canary --pack my-app --follow-latest
+# Auto-updating service
+stark service create canary --pack my-app --follow-latest
 ```
 
-### `deployment list`
+### `service list`
 
-List all deployments.
+List all services.
 
 ```bash
-stark deployment list
+stark service list
 ```
 
-### `deployment status`
+### `service status`
 
-Get deployment status.
+Get service status.
 
 ```bash
-stark deployment status <name>
+stark service status <name>
 ```
 
-### `deployment scale`
+### `service scale`
 
-Scale a deployment.
+Scale a service.
 
 ```bash
-stark deployment scale <name> --replicas <count>
+stark service scale <name> --replicas <count>
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--replicas, -r` | New replica count (0 = DaemonSet mode) |
 
-### `deployment pause`
+### `service pause`
 
-Pause deployment reconciliation.
+Pause service reconciliation.
 
 ```bash
-stark deployment pause <name>
+stark service pause <name>
 ```
 
-### `deployment resume`
+### `service resume`
 
-Resume deployment reconciliation.
+Resume service reconciliation.
 
 ```bash
-stark deployment resume <name>
+stark service resume <name>
 ```
 
-### `deployment delete`
+### `service delete`
 
-Delete a deployment.
+Delete a service.
 
 ```bash
-stark deployment delete <name> [--force]
+stark service delete <name> [--force]
 ```
 
 | Option | Description |

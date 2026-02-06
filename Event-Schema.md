@@ -17,7 +17,7 @@ This document describes the unified event system used throughout Stark Orchestra
 |----------|----------------|
 | **Pod** | `PodScheduled`, `PodFailed`, `PodRestarted`, `PodEvicted` |
 | **Node** | `NodeLost`, `NodeRecovered`, `NodeRegistered`, `NodeDraining` |
-| **Deployment** | `DeploymentScaled`, `DeploymentRollback`, `DeploymentFailed` |
+| **Service** | `ServiceScaled`, `ServiceRollback`, `ServiceFailed` |
 | **Pack** | `PackPublished`, `PackVersionDeprecated` |
 | **System** | `ClusterStarted`, `ConfigChanged` |
 | **Auth** | `UserLoggedIn`, `PermissionDenied` |
@@ -32,7 +32,7 @@ interface StarkEvent {
   // Identification
   id: string;                    // Unique event ID
   eventType: string;             // e.g., 'PodScheduled', 'NodeLost'
-  category: EventCategory;       // 'pod' | 'node' | 'pack' | 'deployment' | 'system' | 'auth' | 'scheduler'
+  category: EventCategory;       // 'pod' | 'node' | 'pack' | 'service' | 'system' | 'auth' | 'scheduler'
   severity: EventSeverity;       // 'info' | 'warning' | 'error' | 'critical'
   
   // Resource (polymorphic)
@@ -70,7 +70,7 @@ interface StarkEvent {
 |-------|-------------|----------|
 | `info` | Normal operations | `PodCreated`, `NodeRegistered`, `PodStarted` |
 | `warning` | Degraded state, attention needed | `PodEvicted`, `NodeDraining`, `NodeLost` |
-| `error` | Failure occurred | `PodFailed`, `ScheduleFailed`, `DeploymentFailed` |
+| `error` | Failure occurred | `PodFailed`, `ScheduleFailed`, `ServiceFailed` |
 | `critical` | Immediate attention required | Cluster-wide failures, data loss risks |
 
 ## Pod Events
@@ -278,37 +278,37 @@ Emitted when a previously offline node reconnects.
 - `NodeDeleted` — Node was removed
 - `NodeResourcePressure` — Node has resource pressure
 
-## Deployment Events
+## Service Events
 
-### `DeploymentCreated`
+### `ServiceCreated`
 
 ```json
 {
-  "eventType": "DeploymentCreated",
-  "category": "deployment",
+  "eventType": "ServiceCreated",
+  "category": "service",
   "severity": "info",
-  "resourceId": "deployment-uuid",
-  "resourceType": "deployment",
-  "resourceName": "my-deployment",
+  "resourceId": "service-uuid",
+  "resourceType": "service",
+  "resourceName": "my-service",
   "namespace": "default",
   "reason": "Created",
-  "message": "Deployment created with 3 replicas"
+  "message": "Service created with 3 replicas"
 }
 ```
 
-### `DeploymentRollback`
+### `ServiceRollback`
 
 ```json
 {
-  "eventType": "DeploymentRollback",
-  "category": "deployment",
+  "eventType": "ServiceRollback",
+  "category": "service",
   "severity": "warning",
-  "resourceId": "deployment-uuid",
-  "resourceType": "deployment",
-  "resourceName": "my-deployment",
+  "resourceId": "service-uuid",
+  "resourceType": "service",
+  "resourceName": "my-service",
   "namespace": "default",
   "reason": "ConsecutiveFailures",
-  "message": "Deployment rolled back from v1.2.0 to v1.1.0",
+  "message": "Service rolled back from v1.2.0 to v1.1.0",
   "previousState": { "version": "1.2.0" },
   "newState": { "version": "1.1.0" },
   "metadata": {

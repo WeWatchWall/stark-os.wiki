@@ -14,7 +14,7 @@ Understanding the difference between packs and pods is fundamental to using Star
 
 ## Packs: The Deployable Unit
 
-A **pack** is a bundled, versioned JavaScript package ready for deployment.
+A **pack** is a bundled, versioned JavaScript package ready for service.
 
 ### Pack Characteristics
 
@@ -149,22 +149,22 @@ Rollback is just switching the pack version:
 stark pod rollback <pod-id> --ver 0.9.0
 ```
 
-## Deployments: Managing Pods Declaratively
+## Services: Managing Pods Declaratively
 
-For production workloads, use **deployments** instead of managing pods directly:
+For production workloads, use **services** instead of managing pods directly:
 
 ```bash
-# Create a deployment
-stark deployment create my-app --pack my-app --replicas 3
+# Create a service
+stark service create my-app --pack my-app --replicas 3
 
 # Scale
-stark deployment scale my-app --replicas 10
+stark service scale my-app --replicas 10
 
 # Automatic rollback on failures
 # (built-in crash-loop protection)
 ```
 
-See [CLI Reference: Deployment Management](CLI-Reference#deployment-management) for details.
+See [CLI Reference: Service Management](CLI-Reference#service-management) for details.
 
 ## TODO: Additional Examples
 

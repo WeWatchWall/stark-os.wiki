@@ -129,7 +129,7 @@ stark node update my-node --schedulable
 
 ### 6. Ownership Rules
 
-Pack deployment respects ownership:
+Pack service respects ownership:
 
 | Pack Visibility | Deployable To |
 |-----------------|---------------|
@@ -184,10 +184,10 @@ stark pod create --pack urgent-task --priority 800
 
 ## DaemonSet Scheduling
 
-When `replicas=0` on a deployment, it operates in DaemonSet mode:
+When `replicas=0` on a service, it operates in DaemonSet mode:
 
 ```bash
-stark deployment create monitoring --pack monitor --replicas 0 --node-selector tier=backend
+stark service create monitoring --pack monitor --replicas 0 --node-selector tier=backend
 ```
 
 - Deploys one pod per matching node
@@ -223,7 +223,7 @@ stark pod create --pack api-server \
 # Node setup
 stark node update gpu-node --label gpu=true --taint gpu=dedicated:NoSchedule
 
-# Pod deployment
+# Pod service
 stark pod create --pack ml-training \
   --node-selector gpu=true \
   --toleration gpu=dedicated:NoSchedule \
@@ -234,7 +234,7 @@ stark pod create --pack ml-training \
 ### DaemonSet for Monitoring
 
 ```bash
-stark deployment create node-monitor \
+stark service create node-monitor \
   --pack monitoring-agent \
   --replicas 0 \
   --node-selector monitor=enabled

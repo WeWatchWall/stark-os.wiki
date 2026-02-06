@@ -32,7 +32,7 @@ Stark draws heavy inspiration from Kubernetes, but adapted for JavaScript worklo
 | Container | Pod | Running instance |
 | Node | Node | Execution environment |
 | Namespace | Namespace | Resource isolation |
-| Deployment | Deployment | Managed pod lifecycle |
+| Service | Service | Managed pod lifecycle |
 
 ## Core Abstraction Layers
 
@@ -87,7 +87,7 @@ Stark's unique value is **isomorphic execution**. The same pack can run on:
 - **Node.js servers** - Backend services, workers, CLI tools
 - **Browsers** - UI applications, client-side logic
 
-The orchestrator abstracts away the runtime differences, giving you a unified deployment model.
+The orchestrator abstracts away the runtime differences, giving you a unified service model.
 
 ## Declarative vs Imperative
 
@@ -101,11 +101,11 @@ pod create --pack my-app --node my-node
 
 ### Declarative (Managed Resources)
 ```bash
-# Create a deployment, let Stark manage pods
-deployment create my-app --pack my-app --replicas 3
+# Create a service, let Stark manage pods
+service create my-app --pack my-app --replicas 3
 ```
 
-Deployments are declarative—you specify *what* you want (3 replicas), and Stark ensures that state is maintained.
+Services are declarative—you specify *what* you want (3 replicas), and Stark ensures that state is maintained.
 
 ## Resource Ownership Model
 
@@ -116,7 +116,7 @@ User (owner)
   └── Nodes (owned by user)
   └── Packs (owned by user, private or public)
   └── Pods (run on user's nodes or admin nodes)
-  └── Deployments (manage user's pods)
+  └── Services (manage user's pods)
 ```
 
 **Key ownership rules:**

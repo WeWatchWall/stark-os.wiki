@@ -105,28 +105,28 @@ You should see your pod running!
 
 ## Next Steps
 
-Now that you have a basic deployment working:
+Now that you have a basic service working:
 
-- [Packs vs Pods](Packs-vs-Pods) - Understand the deployment model
+- [Packs vs Pods](Packs-vs-Pods) - Understand the service model
 - [CLI Reference](CLI-Reference) - Explore all available commands
 - [Tutorial: Writing a Pack](Tutorial-Writing-a-Pack) - Create more complex packs
 - [Scheduling Policies](Scheduling-Policies) - Learn about advanced scheduling
 
-## Example: Create a Deployment
+## Example: Create a Service
 
-For production workloads, use deployments for auto-healing and scaling:
+For production workloads, use services for auto-healing and scaling:
 
 ```bash
-# Create a deployment with 3 replicas
-node packages/cli/dist/index.js deployment create my-deployment \
+# Create a service with 3 replicas
+node packages/cli/dist/index.js service create my-service \
   --pack hello-world \
   --replicas 3
 ```
 
-Check deployment status:
+Check service status:
 
 ```bash
-node packages/cli/dist/index.js deployment status my-deployment
+node packages/cli/dist/index.js service status my-service
 ```
 
 ## Troubleshooting

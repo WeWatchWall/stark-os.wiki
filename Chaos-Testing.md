@@ -131,12 +131,12 @@ stark chaos scenarios
 | `pod-crash` | Simulates pod crashes and failure conditions |
 | `heartbeat-delay` | Simulates slow or unreliable node heartbeats |
 | `scheduler-conflict` | Simulates scheduling conflicts and resource contention |
-| `deployment-backoff` | Tests deployment crash loops and rollback behavior |
+| `service-backoff` | Tests service crash loops and rollback behavior |
 | `orchestrator-restart` | Tests orchestrator restart and state recovery |
 | `api-flakiness` | Simulates intermittent API and database failures |
 | `node-ban-reconciliation` | Tests ban→reschedule→unban with stale state cleanup |
 | `heartbeat-delay-convergence` | Tests heartbeat delays with convergence verification |
-| `deployment-shape-change` | Tests pod cleanup when deployment definition changes |
+| `service-shape-change` | Tests pod cleanup when service definition changes |
 
 ### `chaos run <scenario>`
 
@@ -220,17 +220,17 @@ stark chaos run heartbeat-delay-convergence \
 | > 120s | Node goes OFFLINE, pods rescheduled |
 
 **What to verify:**
-- No over-deployment (pod count never exceeds initial)
+- No over-service (pod count never exceeds initial)
 - No duplicate pods created
 - System converges correctly after delay removed
 
-### `deployment-shape-change`
+### `service-shape-change`
 
-Tests pod cleanup when deployment definition changes.
+Tests pod cleanup when service definition changes.
 
 ```bash
-stark chaos run deployment-shape-change \
-  --option deploymentId=<id> \
+stark chaos run service-shape-change \
+  --option serviceId=<id> \
   --option changeType=scale_down \
   --option newReplicas=1
 ```

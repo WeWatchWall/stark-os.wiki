@@ -169,12 +169,12 @@ ws.onmessage = (event) => {
 
 See [Event Schema](Event-Schema) for full event documentation.
 
-## Deployment Health
+## Service Health
 
-### Deployment Status
+### Service Status
 
 ```bash
-stark deployment status my-deployment
+stark service status my-service
 ```
 
 **Shows:**
@@ -185,7 +185,7 @@ stark deployment status my-deployment
 
 ### Crash-Loop Detection
 
-The deployment controller tracks consecutive failures:
+The service controller tracks consecutive failures:
 
 | Metric | Description |
 |--------|-------------|
@@ -217,7 +217,7 @@ pnpm --filter @stark-o/server run start 2>&1 | tee /var/log/stark.log
 Set up alerts based on:
 - Node offline events
 - Pod failure rates
-- Deployment health checks
+- Service health checks
 - Resource utilization thresholds
 
 <!-- TODO: Document alerting integration patterns -->
@@ -230,7 +230,7 @@ Set up alerts based on:
 | `stark node status <name>` | Detailed node info |
 | `stark pod list` | List all pods with status |
 | `stark pod status <id>` | Detailed pod info |
-| `stark deployment status <name>` | Deployment health |
+| `stark service status <name>` | Service health |
 
 ### JSON Output for Scripts
 

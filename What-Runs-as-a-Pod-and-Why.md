@@ -89,7 +89,7 @@ Pods progress through these states:
 | Databases | Use managed databases (Supabase, etc.) |
 | File storage | Use object storage (S3, etc.) |
 | Stateful services | Consider persistent storage solutions |
-| System daemons | Use traditional deployment |
+| System daemons | Use traditional service |
 
 ## Pod Configuration
 
@@ -117,16 +117,16 @@ Pods declare resource requirements:
 
 The scheduler ensures nodes have sufficient capacity before assigning pods.
 
-## Pod vs Deployment
+## Pod vs Service
 
-| Aspect | Pod | Deployment |
+| Aspect | Pod | Service |
 |--------|-----|------------|
 | **Lifecycle** | Manual | Managed |
 | **Auto-healing** | None | Yes |
 | **Scaling** | Create more pods | Single command |
 | **Use case** | One-off tasks | Production workloads |
 
-For production workloads, use [Deployments](CLI-Reference#deployment-management) for automatic management.
+For production workloads, use [Services](CLI-Reference#service-management) for automatic management.
 
 ---
 

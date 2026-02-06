@@ -6,7 +6,7 @@ This tutorial covers developing, bundling, and deploying UI applications as Star
 
 Stark Orchestrator can deploy UI applications to browser nodes, treating them as managed workloads just like server-side processes. This enables:
 
-- Versioned UI deployments
+- Versioned UI services
 - Instant rollbacks
 - Coordinated frontend/backend releases
 - Unified observability
@@ -134,7 +134,7 @@ node packages/cli/dist/index.js pod create \
   --node browser-node-1
 
 # Or deploy to all browser nodes with a label
-node packages/cli/dist/index.js deployment create ui-deployment \
+node packages/cli/dist/index.js service create ui-service \
   --pack my-ui-pack \
   --replicas 0 \
   --node-selector runtime=browser
@@ -207,10 +207,10 @@ If the new version has issues:
 node packages/cli/dist/index.js pod rollback <pod-id> --ver 1.0.0
 ```
 
-Or update the deployment:
+Or update the service:
 
 ```bash
-node packages/cli/dist/index.js deployment update ui-deployment --ver 1.0.0
+node packages/cli/dist/index.js service update ui-service --ver 1.0.0
 ```
 
 ## Part 5: Best Practices

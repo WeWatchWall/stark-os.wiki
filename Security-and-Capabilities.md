@@ -89,7 +89,7 @@ Every resource has an owner:
 | Node | User who registered it |
 | Pack | User who uploaded it |
 | Pod | User who created it |
-| Deployment | User who created it |
+| Service | User who created it |
 
 ### Ownership Enforcement
 
@@ -116,7 +116,7 @@ stark pack register ./bundle.js --name my-pack --ver 1.0.0 --runtime node
 stark pack register ./bundle.js --name shared-pack --ver 1.0.0 --runtime node --visibility public
 ```
 
-#### Deployment Rules
+#### Service Rules
 
 | Pack Visibility | Deployable To |
 |-----------------|---------------|
@@ -297,7 +297,7 @@ Nodes only receive:
 | Environment variables | Use env vars for sensitive values |
 | Token rotation | Tokens auto-refresh |
 
-### Production Deployment
+### Production Service
 
 ```bash
 # Use real SSL certificates

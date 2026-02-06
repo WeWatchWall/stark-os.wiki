@@ -240,7 +240,7 @@ node packages/cli/dist/index.js pod rollback <pod-id> --ver 1.0.0
 <!-- TODO: Document pack configuration options -->
 <!-- TODO: Add examples for different frameworks (Express, Fastify, etc.) -->
 <!-- TODO: Document pack debugging techniques -->
-<!-- TODO: Add section on pack testing before deployment -->
+<!-- TODO: Add section on pack testing before service -->
 <!-- TODO: Document pack size optimization strategies -->
 
 ## Related Topics

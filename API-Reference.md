@@ -590,5 +590,5 @@ All endpoints return consistent error responses:
 <!-- TODO: Document rate limiting -->
 <!-- TODO: Document pagination for list endpoints -->
 <!-- TODO: Add request/response examples for all endpoints -->
-<!-- TODO: Document deployment API endpoints -->
+<!-- TODO: Document service API endpoints -->
 <!-- TODO: Document server-config API endpoints -->

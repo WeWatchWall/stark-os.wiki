@@ -39,7 +39,7 @@ If something is important, it should be **observable**.
 
 Modern JavaScript applications face several challenges:
 
-### 1. Fragmented Deployment Stories
+### 1. Fragmented Service Stories
 
 Deploying the same logic to multiple environments requires different toolchains:
 - Docker/Kubernetes for servers
@@ -66,7 +66,7 @@ Stark provides **Kubernetes-like power** with **JavaScript-native simplicity**.
 
 ### 4. Version Management Hell
 
-Rolling back a deployment often requires:
+Rolling back a service often requires:
 - Rebuilding containers
 - Updating manifests
 - Redeploying through CI/CD

@@ -23,7 +23,7 @@ Stark Orchestrator enables you to:
 | **Node** | A runtime environment (Node.js or browser) that executes packs |
 | **Pod** | A running instance of a pack on a specific node |
 | **Namespace** | Isolated resource boundary with quotas |
-| **Deployment** | A persistent resource that automatically manages pods |
+| **Service** | A persistent resource that automatically manages pods |
 
 ## Technology Stack
 

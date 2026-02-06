@@ -74,7 +74,7 @@ console.log('=================================');
 node packages/cli/dist/index.js pack bundle ./hello-pod.js --out ./hello-bundle.js
 ```
 
-This creates a self-contained bundle ready for deployment.
+This creates a self-contained bundle ready for service.
 
 ## Step 5: Register the Pack
 
@@ -151,12 +151,12 @@ node packages/cli/dist/index.js pod create \
   --label app=hello
 ```
 
-### Try a Deployment
+### Try a Service
 
 For managed pods with auto-healing:
 
 ```bash
-node packages/cli/dist/index.js deployment create hello-deployment \
+node packages/cli/dist/index.js service create hello-service \
   --pack hello-pod \
   --replicas 2
 ```

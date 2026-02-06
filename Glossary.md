@@ -16,7 +16,7 @@ A **bundled, versioned JavaScript package** that can be deployed to nodes. Packs
 
 A **running instance of a pack** on a specific node. Pods are ephemeral and track execution state.
 
-- Created via: `stark pod create` or by a Deployment
+- Created via: `stark pod create` or by a Service
 - Has: status, assigned node, pack reference, labels
 - Lifecycle: Pending → Scheduled → Running → Succeeded/Failed
 - Analogous to: Docker container, Kubernetes pod
@@ -30,11 +30,11 @@ An **execution environment** that runs pods. Nodes can be Node.js servers or bro
 - Connects via WebSocket
 - Analogous to: Kubernetes node
 
-### Deployment
+### Service
 
-A **declarative resource** that manages pods automatically. Deployments ensure the desired state is maintained.
+A **declarative resource** that manages pods automatically. Services ensure the desired state is maintained.
 
-- Created via: `stark deployment create`
+- Created via: `stark service create`
 - Features: auto-healing, scaling, rolling updates
 - Modes: replica-based, DaemonSet (replicas=0)
 
@@ -147,11 +147,11 @@ The **client-side runtime** for running packs in web browsers.
 - Runtime identifier: `browser`
 - Requires: Self-contained bundle with inlined assets
 
-## Deployment Concepts
+## Service Concepts
 
 ### Replica
 
-An individual **pod instance** managed by a deployment.
+An individual **pod instance** managed by a service.
 
 ```bash
 --replicas 3  # Create 3 pod instances
@@ -159,7 +159,7 @@ An individual **pod instance** managed by a deployment.
 
 ### DaemonSet Mode
 
-A deployment mode where replicas=0 means **deploy to all matching nodes**.
+A service mode where replicas=0 means **deploy to all matching nodes**.
 
 ```bash
 --replicas 0  # Deploy to all nodes matching selectors
@@ -167,7 +167,7 @@ A deployment mode where replicas=0 means **deploy to all matching nodes**.
 
 ### Rolling Update
 
-A deployment update strategy where **new pods are created before old pods are removed**.
+A service update strategy where **new pods are created before old pods are removed**.
 
 ### Rollback
 
@@ -179,7 +179,7 @@ stark pod rollback <pod-id> --ver 1.0.0
 
 ### Follow Latest
 
-A deployment setting that **automatically updates** to new pack versions.
+A service setting that **automatically updates** to new pack versions.
 
 ```bash
 --follow-latest

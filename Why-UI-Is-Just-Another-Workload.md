@@ -33,7 +33,7 @@ Traditionally, frontends and backends are deployed completely differently:
 
 | Aspect | Backend | Frontend |
 |--------|---------|----------|
-| Deployment | Kubernetes, VMs | CDN, Static hosting |
+| Service | Kubernetes, VMs | CDN, Static hosting |
 | Versioning | Container tags | Cache busting |
 | Rollback | Redeploy container | Purge CDN cache |
 | Monitoring | APM tools | RUM tools |
@@ -114,7 +114,7 @@ It is a view into it.
 
 ## Benefits of Unified Orchestration
 
-### 1. Consistent Deployment Model
+### 1. Consistent Service Model
 
 ```bash
 # Deploy backend
