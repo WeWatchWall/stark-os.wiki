@@ -173,41 +173,157 @@ Client/CLI          Server               Scheduler            Node (agent)
     │◄─────────────────│                     │                     │
 ```
 
-### 5.3  Node heartbeat & health
+### 5.3  Node heartbeat & health (lease-based model)
 
 ```
 Node Agent              Server                    NodeHealthService
     │  ws: node:heartbeat  │                           │
     │─────────────────────►│  update lastHeartbeat     │
     │                      │──────────────────────────►│
-    │                      │                           │ (periodic check)
-    │                      │                           │ if now - lastHeartbeat
-    │                      │                           │   > threshold:
-    │                      │                           │   node → NotReady → Offline
-    │                      │                           │   reschedule pods
+    │                      │                           │ (check every 30s)
+    │                      │                           │
+    │                      │                     ┌─────┴──────────────────────┐
+    │                      │                     │ Phase 1: SUSPECT (60s)     │
+    │                      │                     │  No heartbeat for 60s →    │
+    │                      │                     │  node marked Suspect.      │
+    │                      │                     │  Pods remain logically     │
+    │                      │                     │  owned. NO replacements.   │
+    │                      │                     ├────────────────────────────┤
+    │                      │                     │ Phase 2: OFFLINE (120s)    │
+    │                      │                     │  Lease expires at 120s →   │
+    │                      │                     │  node → Offline. Pods are  │
+    │                      │                     │  REVOKED and rescheduled.  │
+    │                      │                     ├────────────────────────────┤
+    │                      │                     │ Recovery:                  │
+    │                      │                     │  Reconnects before lease   │
+    │                      │                     │  expires → restored to     │
+    │                      │                     │  Online, nothing changes.  │
+    │                      │                     └────────────────────────────┘
 ```
 
-Nodes send heartbeats at a configurable interval. If a node is unresponsive beyond the threshold, its pods are rescheduled to healthy nodes.
+Nodes send heartbeats at a configurable interval (default 15s). The health service uses a **two-phase lease model** to prevent double-deploy bugs:
+
+| Phase | Timeout | Behaviour |
+|---|---|---|
+| Online → Suspect | 60s without heartbeat | Node marked suspect; pods remain logically owned, no replacements created |
+| Suspect → Offline | 120s lease timeout | Lease expires; pods are **revoked** (not just failed) and rescheduled to healthy nodes |
+| Suspect → Online | Reconnects before lease | Restored to online; nothing changes |
+
+**Incarnation tracking** prevents stale reconnections (e.g., a node that reconnects after its lease expired) from reclaiming pods that have already been rescheduled, eliminating double-deploy scenarios.
 
 ### 5.4  Service reconciliation
 
 ```
-                  ServiceController (reconciliation loop)
+                  ServiceController (reconciliation loop, every 10s)
                            │
           ┌────────────────┼────────────────┐
           ▼                ▼                ▼
    Count running     Compare to       Handle failures
-   pods for deploy   desired replicas  (crash-loop backoff,
+   pods for service  desired replicas  (crash-loop backoff,
           │                │            auto-rollback after 3
           │                │            consecutive failures)
           │                ▼
-          │          Create / delete
-          │          pods to converge
-          ▼
-   DaemonSet mode:
-   one pod per
-   matching node
+          │          Create / delete       ┌─────────────────┐
+          │          pods to converge      │  followLatest?  │
+          │                │               │  Check for new  │
+          │                │               │  pack version → │
+          ▼                ▼               │  rolling update │
+   DaemonSet mode:   Replica mode:        └─────────────────┘
+   one pod per       maintain exactly
+   matching node     N running pods
 ```
+
+**Implementation details:**
+
+| Mechanism | Detail |
+|---|---|
+| **Reconciliation interval** | Default 10s. Each cycle processes all active services. |
+| **Per-service locking** | A `reconcilingServices` set prevents double-creation races when concurrent triggers arrive. |
+| **Debounced triggers** | External events (node join, pod failure) call `triggerReconcile()` with a 3s cooldown to batch rapid changes. |
+| **Pending reconcile queue** | If a trigger arrives mid-cycle, another full cycle runs immediately after the current one finishes. |
+| **followLatest** | When enabled, the controller checks for newer pack versions each cycle and initiates a **rolling update** — stopping old pods and creating new ones with the latest version. |
+| **Crash-loop detection** | Counts pod failures within a configurable window (default 60s). After 3 consecutive failures: auto-rollback to `lastSuccessfulVersion` if one exists, otherwise pause the service. Exponential backoff (1 min → 1 hour max). |
+| **DaemonSet mode** (`replicas=0`) | One pod per node matching runtime type, labels, taints, and ownership rules. Auto-adapts as nodes join or leave. |
+
+### 5.5  Networking & inter-service data plane
+
+See also: [Networking & Services](Networking-and-Services)
+
+```
+  Pod A (caller)                      Orchestrator                     Pod B (target)
+      │                                    │                                │
+      │  fetch("http://svc-b.internal/api")│                                │
+      │──► HTTP interceptor catches *.internal                              │
+      │──► ServiceCaller                   │                                │
+      │     │                              │                                │
+      │     │ cache hit?──── yes ──► WebRTC data channel ─────────────────►│
+      │     │                              │                                │
+      │     │ cache miss ──► ws: route:request                              │
+      │     │                              │                                │
+      │     │              ┌───────────────┤                                │
+      │     │              │ Policy check  │                                │
+      │     │              │ (visibility + │                                │
+      │     │              │  NetworkPolicy│                                │
+      │     │              │  Engine)      │                                │
+      │     │              │ Pod selection │                                │
+      │     │              └───────┬───────┘                                │
+      │     │                      │                                        │
+      │     │  ◄── ws: route:response (target pod ID)                       │
+      │     │                      │                                        │
+      │     │  WebRTC signalling   │   WebRTC signalling                    │
+      │     │  (offer/answer/ICE)  │   (offer/answer/ICE)                   │
+      │     │ ◄───────────────────►│◄──────────────────────────────────────►│
+      │     │                      │                                        │
+      │     │  WebRTC data channel established ◄──────────────────────────►│
+      │     │  (peer-to-peer, orchestrator NOT in data path)                │
+      │     │                      │                                        │
+      │  ◄──┘  ServiceRequest/ServiceResponse over data channel             │
+      │                                                                     │
+```
+
+**Key components** (all in `packages/shared/src/network/`):
+
+| Component | File | Role |
+|---|---|---|
+| `NetworkPolicyEngine` | `network-policy.ts` | Deny-by-default policy engine. In-memory allow/deny rules per source → target pair. Isomorphic. |
+| `ServiceRegistry` | `service-registry.ts` | Orchestrator-side map of `namespace/serviceId → pod[]`. Tracks pod health, supports `selectPod()` with random load-balancing. |
+| `PodTargetCache` | `pod-cache.ts` | Pod-side sticky-session cache with TTL. Callers reuse the same target pod until expiry or failure. |
+| `WebRTCConnectionManager` | `webrtc-manager.ts` | Manages persistent WebRTC data-channel connections between pods. Pluggable `PeerFactory` (simple-peer). Isomorphic. |
+| `ServiceCaller` | `service-caller.ts` | Pod-side API for making service calls. Parses `*.internal` URLs → policy check → cache lookup → orchestrator routing on miss → WebRTC send → await response. |
+| `PodRequestRouter` | `orchestrator-router.ts` | Server-side routing handler. Evaluates unified policy (visibility + policy engine), selects a healthy pod. **Orchestrator never proxies traffic** — only assists routing and signalling. |
+| `interceptFetch` | `http-interceptor.ts` | Transparent outbound interception: monkey-patches `globalThis.fetch` and provides Axios interceptors. Requests to `*.internal` are rerouted through `ServiceCaller`. |
+| `StarkServerInterceptor` | `server-interceptor.ts` | Transparent inbound interception for Node.js: patches `http.createServer`. Incoming WebRTC requests become synthetic HTTP requests via loopback. |
+| `StarkBrowserListener` | `browser-listener.ts` | Browser inbound handler: explicit `handle(path, fn)` registration for browser packs (no `http.createServer` in workers). |
+
+**Network visibility model:**
+
+| Visibility | Default access | Override |
+|---|---|---|
+| `public` | Any pod in any namespace | — |
+| `private` (default) | Denied | `allowedSources` array or explicit network policy |
+| `system` | Denied | `allowedSources` array (admin-only services) |
+
+**Policy evaluation order:** Namespace check → Visibility check → `allowedSources` check → Explicit policy check → Default **DENY**.
+
+### 5.6  Ingress & external traffic
+
+```
+  External Client           Stark Server (IngressManager)           Node Agent
+      │                              │                                  │
+      │  HTTPS request               │                                  │
+      │  on exposed port ───────────►│                                  │
+      │                              │  evaluateNetworkPolicy()         │
+      │                              │  selectPod() (modulus-based      │
+      │                              │   round-robin across healthy     │
+      │                              │   pods)                          │
+      │                              │                                  │
+      │                              │  ws: relay request ─────────────►│
+      │                              │                                  │  forward to pod
+      │                              │  ◄── ws: relay response ─────────│
+      │  ◄── HTTPS response ─────────│                                  │
+```
+
+Services may declare an `--expose <port>` flag at creation. The `IngressManager` opens an HTTPS listener on that port and proxies external HTTP requests to healthy pods via the orchestrator's WebSocket connection to the node agent. TLS uses auto-generated self-signed certs in development or `SSL_CERT`/`SSL_KEY` in production.
 
 ---
 
@@ -361,6 +477,7 @@ Events are emitted by database triggers and programmatic calls, delivered in rea
 | `services` | Desired-state declarations with replica targets |
 | `priority_classes` | Named priority levels for preemption |
 | `events` | Structured event log |
+| `network_policies` | Source → target allow/deny rules per namespace |
 
 All tables include `created_at`, `updated_at`, and owner references. RLS policies enforce access control at the database level.
 
@@ -389,14 +506,16 @@ Root packs run on the **main thread** and share fate with their node. They **mus
 ```
 stark <resource> <action> [name] [options]
 
-  auth      login | logout | whoami | setup | register | users
-  pack      bundle | register | list | versions
-  pod       create | status | rollback | delete | list
-  service create | list | status | scale | pause | resume | delete
-  node      list | status | update | cordon | uncordon | agents
-  namespace list | create | delete
-  config    get | set
-  status    (cluster-wide health summary)
+  auth          login | logout | whoami | setup | add-user | list-users
+  pack          bundle | register | list | versions
+  pod           create | status | rollback | delete | list
+  service       create | list | status | scale | pause | resume | delete
+  node          list | status | update | rm | agent start
+  namespace     list | create | delete
+  server-config get | set
+  network       allow | deny | list | delete
+  chaos         start | stop | status | list | stats
+  status        (cluster-wide health summary)
 ```
 
 Global options: `--output json|table|plain`, `--api-url`, `--no-color`, `-k/--insecure`.
@@ -407,6 +526,8 @@ Global options: `--output json|table|plain`, `--api-url`, `--no-color`, `-k/--in
 
 All persistent connections use WSS. Messages are JSON with a `type` field:
 
+### Core messages
+
 | Direction | Message | Payload |
 |---|---|---|
 | Node → Server | `node:register` | Node metadata, labels, resources, capabilities |
@@ -415,17 +536,36 @@ All persistent connections use WSS. Messages are JSON with a `type` field:
 | Node → Server | `pod:status` | Pod ID, new state, optional exit code / error |
 | Server → Node | `pod:stop` | Pod ID, reason |
 
+### Networking & routing messages
+
+| Direction | Message | Payload |
+|---|---|---|
+| Pod → Server | `route:request` | Source service/pod, target service ID, namespace |
+| Server → Pod | `route:response` | Target pod ID and connection metadata |
+| Pod ↔ Server | `signal:offer` | WebRTC SDP offer for peer connection |
+| Pod ↔ Server | `signal:answer` | WebRTC SDP answer |
+| Pod ↔ Server | `signal:ice` | ICE candidate exchange |
+
+### Ingress relay messages
+
+| Direction | Message | Payload |
+|---|---|---|
+| Server → Node | `ingress:request` | HTTP method, path, headers, body for external request |
+| Node → Server | `ingress:response` | Status code, headers, body from pod |
+
 ---
 
 ## 14  Observability
 
 - **Structured JSON logging** — every log line carries `timestamp`, `level`, `service`, `nodeId`, `podId`, `userId`.
 - **Health endpoint** — `GET /health` returns server status.
-- **Node heartbeats** — configurable interval; missed heartbeats trigger `NotReady` → `Offline` transitions and pod rescheduling.
+- **Lease-based node health** — two-phase suspect/offline model with incarnation tracking (see §5.3).
 - **Real-time WebSocket events** — subscribe to `node:*`, `pod:*`, `service:*` channels.
 - **Crash-loop detection** — exponential back-off with automatic service rollback after 3 consecutive failures.
 - **Resource monitoring** — `stark node status` shows allocatable vs. allocated CPU/memory; `stark pod status` shows per-pod resource usage.
+- **Event audit trail** — 7 event categories with correlation IDs, persistent storage, and queryable REST API (see §9).
 - **JSON output** — `--output json` for scripting and pipeline integration.
+- **Chaos testing** — built-in fault injection for validating resilience (see §17).
 
 ---
 
@@ -476,7 +616,50 @@ pnpm dev
 
 ---
 
-## 17  What Stark Is Not
+## 17  Chaos Testing Architecture
+
+See also: [Chaos Testing](Chaos-Testing)
+
+Stark includes a **built-in chaos testing framework** for validating cluster resilience. It is server-side only, gated by `STARK_CHAOS_ENABLED=true`, and **refuses to enable in production** (`NODE_ENV=production`).
+
+```
+  CLI / ChaosController           ChaosIntegration              ChaosProxyService
+      │                                │                              │
+      │  chaos start <scenario>        │                              │
+      │───────────────────────────────►│                              │
+      │                                │  wrap ConnectionManager      │
+      │                                │──────────────────────────────►│
+      │                                │                              │
+      │                                │     intercept every WS msg   │
+      │                                │  ◄──────────────────────────►│
+      │                                │     apply: drop, delay,      │
+      │                                │     partition, ban, pause     │
+      │                                │                              │
+      │  chaos stats / events          │                              │
+      │◄───────────────────────────────│                              │
+```
+
+**Fault injection primitives:**
+
+| Primitive | Effect |
+|---|---|
+| Node kill / connection kill | Severs WebSocket connection |
+| Network freeze (pause/resume) | Queues messages, keeps connection open |
+| Node ban | Severs connection **and** blocks reconnection |
+| Network partition | Isolates sets of nodes/connections |
+| Latency injection | Per-node/connection delay with jitter and expiry |
+| Heartbeat delay / drop | Per-node heartbeat manipulation |
+| Message dropping | By type or probability, per direction |
+| Flaky API | Configurable error rate + timeout rate on REST endpoints |
+| Force node offline | Direct node status manipulation |
+
+**Pre-built scenarios:** `node-loss`, `pod-crash`, `heartbeat-delay`, `scheduler-conflict`, `service-backoff`, `orchestrator-restart`, `api-flakiness`, `node-ban-reconciliation`, `heartbeat-delay-convergence`, `service-shape-change`
+
+All primitives use a **seeded RNG** for reproducible chaos runs.
+
+---
+
+## 18  What Stark Is Not
 
 - **Not a Kubernetes replacement.** It orchestrates JavaScript workloads, not arbitrary containers.
 - **Not a serverless platform.** Nodes are persistent; packs are long-running or short-lived but explicitly managed.
