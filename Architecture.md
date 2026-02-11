@@ -476,7 +476,7 @@ Events are emitted by database triggers and programmatic calls, delivered in rea
 
 ## 10  Database Schema
 
-27 incremental migrations define the schema in `supabase/migrations/`:
+31 incremental migrations define the schema in `supabase/migrations/`:
 
 | Table | Purpose |
 |---|---|
