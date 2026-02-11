@@ -12,6 +12,7 @@
   * [Why UI Is Just Another Workload](Why-UI-Is-Just-Another-Workload)
   * [Packs vs Pods](Packs-vs-Pods)
   * [Root Package Execution Contract](Root-Package-Execution-Contract)
+  * [Networking & Services](Networking-and-Services)
 * **Tutorials**
   * [Deploying Your First Pod](Tutorial-Deploying-First-Pod)
   * [Writing a Pack](Tutorial-Writing-a-Pack)
