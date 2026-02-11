@@ -518,3 +518,141 @@ stark pod list --output json
 # Plain text format
 stark pod list -o plain
 ```
+
+---
+
+## Secret Commands
+
+Manage encrypted secrets for pod injection.
+
+### `secret create`
+
+Create a new secret.
+
+```bash
+stark secret create <name> --type <type> [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--type <type>` | Secret type: `opaque`, `tls`, `docker-registry` |
+| `--from-literal <key=value>` | Add a key-value pair (repeatable) |
+| `--from-file <key=path>` | Read value from file (repeatable) |
+| `--inject <mode>` | Injection mode: `env` or `volume` |
+| `--prefix <prefix>` | Environment variable prefix (env mode) |
+| `--mount-path <path>` | Volume mount path (volume mode) |
+| `--key-mapping <src:dest>` | Remap env var names (repeatable) |
+| `--file-mapping <src:dest>` | Remap filenames in volume (repeatable) |
+| `-n, --namespace <ns>` | Target namespace (default: `default`) |
+
+**Examples:**
+
+```bash
+# Opaque secret with environment injection
+stark secret create db-creds --type opaque \
+  --from-literal username=admin \
+  --from-literal password=s3cret \
+  --inject env --prefix DB_
+
+# TLS secret with volume injection
+stark secret create api-cert --type tls \
+  --from-file tls.crt=./cert.pem \
+  --from-file tls.key=./key.pem \
+  --inject volume --mount-path /etc/ssl/certs
+
+# Docker registry credentials
+stark secret create registry-auth --type docker-registry \
+  --from-literal server=registry.example.com \
+  --from-literal username=deploy \
+  --from-literal password=token123
+```
+
+> **Note:** Secret values are encrypted at rest and never echoed back.
+
+---
+
+### `secret list`
+
+List all secrets (alias: `secret ls`).
+
+```bash
+stark secret list [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-n, --namespace <ns>` | Filter by namespace |
+| `--type <type>` | Filter by type |
+| `-o, --output <format>` | Output format |
+
+**Example:**
+
+```bash
+stark secret list -n production
+# NAME          TYPE              NAMESPACE    KEYS  INJECTION  CREATED
+# db-creds      opaque            production   2     env        2 min ago
+# api-cert      tls               production   2     volume     5 min ago
+```
+
+---
+
+### `secret get`
+
+Get secret metadata (values are never shown).
+
+```bash
+stark secret get <name> [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-n, --namespace <ns>` | Namespace to search |
+| `-o, --output <format>` | Output format |
+
+---
+
+### `secret update`
+
+Update an existing secret's data or injection config.
+
+```bash
+stark secret update <name> [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--from-literal <key=value>` | Replace key-value pairs |
+| `--from-file <key=path>` | Replace values from files |
+| `--inject <mode>` | Change injection mode |
+| `--prefix <prefix>` | Update env prefix |
+| `--mount-path <path>` | Update mount path |
+| `-n, --namespace <ns>` | Target namespace |
+
+---
+
+### `secret delete`
+
+Delete a secret (alias: `secret rm`).
+
+```bash
+stark secret delete <name> [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-n, --namespace <ns>` | Target namespace |
+
+---
+
+### Service Integration
+
+Services can reference secrets with the `--secret` flag:
+
+```bash
+stark service create my-api \
+  --pack my-api --ver 1.0.0 \
+  --secret db-creds \
+  --secret api-cert
+```
+
+Referenced secrets are resolved, decrypted, and injected into pods at creation time.

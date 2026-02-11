@@ -585,6 +585,154 @@ All endpoints return consistent error responses:
 
 ---
 
+## Secrets API
+
+### List Secrets
+
+```
+GET /api/secrets
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `namespace` | string | Filter by namespace |
+| `type` | string | Filter by type (`opaque`, `tls`, `docker-registry`) |
+
+**Response:**
+
+```json
+{
+  "secrets": [
+    {
+      "id": "secret-uuid",
+      "name": "db-creds",
+      "type": "opaque",
+      "namespace": "default",
+      "keyCount": 2,
+      "injection": { "mode": "env", "prefix": "DB_" },
+      "createdAt": "2026-02-10T12:00:00.000Z",
+      "updatedAt": "2026-02-10T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+> **Note:** Secret data (values) are never included in list responses.
+
+### Create Secret
+
+```
+POST /api/secrets
+```
+
+**Request Body:**
+
+```json
+{
+  "name": "db-creds",
+  "type": "opaque",
+  "namespace": "default",
+  "data": {
+    "username": "admin",
+    "password": "s3cret"
+  },
+  "injection": {
+    "mode": "env",
+    "prefix": "DB_"
+  }
+}
+```
+
+**Response:** `201 Created`
+
+```json
+{
+  "secret": {
+    "id": "secret-uuid",
+    "name": "db-creds",
+    "type": "opaque",
+    "namespace": "default",
+    "keyCount": 2,
+    "injection": { "mode": "env", "prefix": "DB_" },
+    "createdAt": "2026-02-10T12:00:00.000Z"
+  }
+}
+```
+
+### Get Secret
+
+```
+GET /api/secrets/name/:name
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `namespace` | string | Namespace (default: `default`) |
+
+**Response:**
+
+```json
+{
+  "secret": {
+    "id": "secret-uuid",
+    "name": "db-creds",
+    "type": "opaque",
+    "namespace": "default",
+    "keyCount": 2,
+    "keys": ["username", "password"],
+    "injection": { "mode": "env", "prefix": "DB_" },
+    "createdAt": "2026-02-10T12:00:00.000Z",
+    "updatedAt": "2026-02-10T12:00:00.000Z"
+  }
+}
+```
+
+> **Note:** Only key names are returned, never values.
+
+### Update Secret
+
+```
+PATCH /api/secrets/name/:name
+```
+
+**Request Body:**
+
+```json
+{
+  "namespace": "default",
+  "data": {
+    "username": "new-admin",
+    "password": "new-s3cret"
+  },
+  "injection": {
+    "mode": "volume",
+    "mountPath": "/etc/secrets/db"
+  }
+}
+```
+
+**Response:** `200 OK`
+
+### Delete Secret
+
+```
+DELETE /api/secrets/name/:name
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `namespace` | string | Namespace (default: `default`) |
+
+**Response:** `204 No Content`
+
+---
+
 ## TODO: Additional Documentation
 
 <!-- TODO: Document rate limiting -->

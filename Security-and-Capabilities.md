@@ -328,12 +328,75 @@ export CORS_ORIGINS=https://your-domain.com
 
 ## TODO: Additional Security Features
 
-<!-- TODO: Document API key authentication -->
+<!-- TODO: Document rate limiting configuration -->
 <!-- TODO: Add multi-factor authentication -->
-<!-- TODO: Document secrets management for packs -->
-<!-- TODO: Add network policy support -->
 <!-- TODO: Document audit logging for compliance -->
-<!-- TODO: Add pack signing and verification -->
+<!-- TODO: Add network policy support -->
+<!-- TODO: Document pack signing and verification -->
+
+## Secrets Management
+
+Stark Orchestrator provides a built-in secrets management system for securely storing and injecting sensitive data into pods.
+
+### Encryption at Rest
+
+All secret data is encrypted using **AES-256-GCM** before storage:
+
+| Property | Value |
+|----------|-------|
+| Algorithm | AES-256-GCM |
+| Key derivation | SHA-256 of `STARK_MASTER_KEY` |
+| IV | Random 12-byte nonce per encryption |
+| Auth tag | 16-byte GCM authentication tag |
+| Fallback | Ephemeral random key (dev only) |
+
+```bash
+# Set the master encryption key (required for production)
+export STARK_MASTER_KEY="your-256-bit-secret-key"
+```
+
+### Secret Types
+
+| Type | Required Keys | Use Case |
+|------|---------------|----------|
+| `opaque` | Any key-value pairs | Generic secrets (passwords, API keys, tokens) |
+| `tls` | `tls.crt`, `tls.key` | TLS certificates and private keys |
+| `docker-registry` | `server`, `username`, `password` | Container registry authentication |
+
+### Injection Modes
+
+Secrets are injected into pods at creation time via two modes:
+
+**Environment Variables (`env`):**
+- Keys become environment variables
+- Optional prefix (e.g., `DB_` → `DB_USERNAME`, `DB_PASSWORD`)
+- Optional key mapping for custom variable names
+
+**Volume Mounts (`volume`):**
+- Keys written as files in a mount path
+- Optional file mapping for custom filenames
+- Mount path conflict detection across secrets
+
+### Security Guarantees
+
+| Guarantee | Description |
+|-----------|-------------|
+| Never logged | Secret values are excluded from all logs |
+| Never echoed | CLI never displays secret data |
+| Memory wiping | Decrypted material is wiped after pod injection |
+| Namespace scoping | Secrets are isolated by namespace |
+| Validation | Type-specific key requirements enforced at creation |
+| Mount conflicts | Overlapping volume mount paths are rejected |
+
+### Best Practices
+
+| Practice | Description |
+|----------|-------------|
+| Set `STARK_MASTER_KEY` | Always set in production; ephemeral keys lose data on restart |
+| Use namespaces | Isolate secrets per environment (dev/staging/prod) |
+| Prefer `env` mode | Simpler and more portable than volume mounts |
+| Rotate secrets | Use `stark secret update` to rotate without downtime |
+| Least privilege | Only attach secrets that a service actually needs |
 
 ## Related Topics
 

@@ -38,6 +38,15 @@ A **declarative resource** that manages pods automatically. Services ensure the 
 - Features: auto-healing, scaling, rolling updates
 - Modes: replica-based, DaemonSet (replicas=0)
 
+### Secret
+
+An **encrypted key-value store** for sensitive data injected into pods at runtime. Secrets are encrypted at rest using AES-256-GCM and never exposed in CLI output or logs.
+
+- Created via: `stark secret create`
+- Types: `opaque` (generic), `tls` (certificate + key), `docker-registry` (registry credentials)
+- Injection modes: environment variables (`env`) or volume mounts (`volume`)
+- Referenced by services via `--secret <name>`
+
 ### Namespace
 
 An **isolated resource boundary** for organizing resources. Provides logical separation without infrastructure isolation.

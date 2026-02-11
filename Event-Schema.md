@@ -21,6 +21,7 @@ This document describes the unified event system used throughout Stark Orchestra
 | **Pack** | `PackPublished`, `PackVersionDeprecated` |
 | **System** | `ClusterStarted`, `ConfigChanged` |
 | **Auth** | `UserLoggedIn`, `PermissionDenied` |
+| **Secret** | `SecretCreated`, `SecretUpdated`, `SecretDeleted`, `SecretInjected` |
 | **Scheduler** | `SchedulingCycleCompleted`, `NoNodesAvailable` |
 
 ## Event Structure
@@ -313,6 +314,89 @@ Emitted when a previously offline node reconnects.
   "newState": { "version": "1.1.0" },
   "metadata": {
     "failureCount": 3
+  }
+}
+```
+
+## Secret Events
+
+### `SecretCreated`
+
+Emitted when a new secret is created. Secret values are **never** included in event data.
+
+```json
+{
+  "eventType": "SecretCreated",
+  "category": "secret",
+  "severity": "info",
+  "resourceId": "secret-uuid",
+  "resourceType": "secret",
+  "resourceName": "db-creds",
+  "namespace": "default",
+  "reason": "Created",
+  "message": "Secret created (opaque, 2 keys)",
+  "metadata": {
+    "secretType": "opaque",
+    "keyCount": 2,
+    "injectionMode": "env"
+  }
+}
+```
+
+### `SecretUpdated`
+
+```json
+{
+  "eventType": "SecretUpdated",
+  "category": "secret",
+  "severity": "info",
+  "resourceId": "secret-uuid",
+  "resourceType": "secret",
+  "resourceName": "db-creds",
+  "namespace": "default",
+  "reason": "Updated",
+  "message": "Secret updated (2 keys changed)",
+  "metadata": {
+    "keyCount": 2
+  }
+}
+```
+
+### `SecretDeleted`
+
+```json
+{
+  "eventType": "SecretDeleted",
+  "category": "secret",
+  "severity": "info",
+  "resourceId": "secret-uuid",
+  "resourceType": "secret",
+  "resourceName": "db-creds",
+  "namespace": "default",
+  "reason": "Deleted",
+  "message": "Secret deleted"
+}
+```
+
+### `SecretInjected`
+
+Emitted when secrets are resolved and injected into a pod. Lists secret names but never values.
+
+```json
+{
+  "eventType": "SecretInjected",
+  "category": "secret",
+  "severity": "info",
+  "resourceId": "pod-uuid",
+  "resourceType": "pod",
+  "resourceName": "my-app-abc123",
+  "namespace": "default",
+  "reason": "SecretsInjected",
+  "message": "2 secrets injected into pod",
+  "metadata": {
+    "secretNames": ["db-creds", "api-cert"],
+    "envVarCount": 2,
+    "volumeMountCount": 1
   }
 }
 ```

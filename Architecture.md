@@ -51,6 +51,7 @@ Stark is an isomorphic JavaScript orchestration platform that treats both server
 | **Node** | Node | A runtime environment (Node.js process or browser tab) connected via WebSocket. Reports heartbeats, resources, labels. |
 | **Namespace** | Namespace | Isolation boundary for resource scoping. |
 | **Service** | Service | Declarative desired-state spec: replica count, auto-healing, rolling updates, rollback, DaemonSet mode. |
+| **Secret** | Secret | Encrypted key-value store for sensitive data. Types: opaque, tls, docker-registry. Injected into pods as env vars or volume mounts. |
 
 ---
 
@@ -431,6 +432,18 @@ Initial admin bootstrap: `stark auth setup` (only works when zero users exist).
 
 Every table enforces Supabase **Row-Level Security** (RLS) policies. Users can only query rows they own or that are public. Service-role access (used by the server) bypasses RLS.
 
+### Secrets management
+
+Secrets are encrypted at rest using **AES-256-GCM**. A master key is derived from the `STARK_MASTER_KEY` environment variable via SHA-256. If no master key is set, an ephemeral random key is generated (suitable for development only).
+
+```
+Plaintext data ──► JSON.stringify ──► AES-256-GCM encrypt ──► { ciphertext, iv, authTag }
+                                         │
+                              Master key (SHA-256 of STARK_MASTER_KEY)
+```
+
+Secret values are **never logged**, **never echoed** in CLI output, and **wiped from memory** after pod injection. Services reference secrets by name; the `SecretManager` resolves, decrypts, and injects them at pod creation time as either environment variables or volume mounts.
+
 ---
 
 ## 9  Event System
@@ -478,6 +491,7 @@ Events are emitted by database triggers and programmatic calls, delivered in rea
 | `priority_classes` | Named priority levels for preemption |
 | `events` | Structured event log |
 | `network_policies` | Source → target allow/deny rules per namespace |
+| `secrets` | Encrypted secret data — type, injection config, AES-256-GCM ciphertext |
 
 All tables include `created_at`, `updated_at`, and owner references. RLS policies enforce access control at the database level.
 
@@ -515,6 +529,7 @@ stark <resource> <action> [name] [options]
   server-config get | set
   network       allow | deny | list | delete
   chaos         start | stop | status | list | stats
+  secret        create | list | get | update | delete
   status        (cluster-wide health summary)
 ```
 
