@@ -6,14 +6,20 @@ Welcome to the **Stark Orchestrator** wiki! Stark is an isomorphic JavaScript or
 
 Stark Orchestrator enables you to:
 
-- 🚀 **Deploy Isomorphically**: Shared logic works identically in Node.js and browsers
-- 📦 **Manage Packs**: Register, version, and deploy software packages
-- 🖥️ **Multi-Runtime Support**: Deploy to Node.js servers or browser clients
-- 🔄 **Reactive State**: Vue reactivity for automatic state propagation
-- 🎯 **Kubernetes-Like Scheduling**: Namespaces, taints/tolerations, affinity rules
-- 🔐 **Authentication & RBAC**: Secure access with role-based permissions
-- 📡 **Real-Time Updates**: WebSocket connections for live status updates
-- 🛡️ **Built-in Rollback**: Version management with instant rollback capability
+- 🚀 **Isomorphic Execution**: Same pack runs identically on Node.js servers and browser tabs — [UI is just another workload](Why-UI-Is-Just-Another-Workload)
+- 📦 **Pack Management**: Immutable, versioned, bundled JavaScript artifacts with private/public visibility and system/user namespaces — [Packs vs Pods](Packs-vs-Pods)
+- 🖥️ **Multi-Runtime**: Deploy to Node.js (`worker_threads`) or browser (Web Workers) with runtime-agnostic core — [Architecture](Architecture)
+- 🔄 **Reactive State**: Vue 3 `@vue/reactivity` primitives throughout — desired-state reconciliation converges declared state with actual state automatically
+- 🎯 **Kubernetes-Like Scheduling**: Filter → Score → Select pipeline with node selectors, taints/tolerations, resource fitting, priority & preemption — [Scheduling & Policies](Scheduling-Policies)
+- 🔐 **Security & RBAC**: Supabase Auth with 4-role model (admin/user/node/viewer), ownership boundaries, trust zones, transport security (HTTPS/WSS), and RLS — [Security & Capabilities](Security-and-Capabilities)
+- 📡 **Real-Time Event System**: Structured events across 7 categories with persistent storage, WebSocket streaming, correlation IDs, and audit trails — [Event Schema](Event-Schema)
+- 🛡️ **Services & Auto-Healing**: Declarative service controller with replica-based and DaemonSet modes, crash-loop detection, auto-rollback, and follow-latest upgrades
+- 🌐 **Networking & Service Mesh**: Inter-service communication via internal URLs, WebRTC data plane, network policies (deny-by-default), ingress/exposure, and HTTP interceptors — [Networking & Services](Networking-and-Services)
+- 🏗️ **Namespace Isolation**: Scoped resource boundaries with cross-namespace communication via fully-qualified internal URLs
+- 🔧 **Node Management**: Labels, taints, resource declarations, cordon/uncordon, heartbeat-based liveness monitoring, and automatic pod rescheduling
+- 💥 **Built-in Chaos Testing**: 10 pre-built fault-injection scenarios including node loss, network partitions, latency injection, and API flakiness — [Chaos Testing](Chaos-Testing)
+- 📊 **Observability**: Structured JSON logging, health endpoints, resource monitoring, and JSON output for scripting — [Metrics & Observability](Metrics-and-Observability)
+- 🖥️ **Comprehensive CLI**: Unified `stark <resource> <action>` syntax covering all orchestrator features with multiple output formats — [CLI Reference](CLI-Reference)
 
 ## Key Concepts
 
@@ -52,11 +58,10 @@ stark-orchestrator/
 │   └── browser-runtime/ # Browser runtime adapter
 ├── supabase/
 │   └── migrations/      # Database schema migrations
-├── tests/
-│   ├── integration/     # Integration tests
-│   └── e2e/            # End-to-end tests
-└── docs/
-    └── architecture.md  # Architecture documentation
+└── tests/
+    ├── integration/     # Integration tests
+    └── e2e/            # End-to-end tests
+
 ```
 
 ## Need Help?
