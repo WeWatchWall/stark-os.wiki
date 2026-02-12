@@ -295,6 +295,8 @@ See also: [Networking & Services](Networking-and-Services)
 | `interceptFetch` | `http-interceptor.ts` | Transparent outbound interception: monkey-patches `globalThis.fetch` and provides Axios interceptors. Requests to `*.internal` are rerouted through `ServiceCaller`. |
 | `StarkServerInterceptor` | `server-interceptor.ts` | Transparent inbound interception for Node.js: patches `http.createServer`. Incoming WebRTC requests become synthetic HTTP requests via loopback. |
 | `StarkBrowserListener` | `browser-listener.ts` | Browser inbound handler: explicit `handle(path, fn)` registration for browser packs (no `http.createServer` in workers). |
+| `EphemeralDataPlane` | `ephemeral-data-plane.ts` | High-level API for transient pod communication: PodGroup membership, ephemeral fan-out queries, and handler registration. Injected into packs as `context.ephemeral`. |
+| `PodGroupStore` | `pod-group-store.ts` | In-memory, TTL-scoped store for ephemeral PodGroup memberships. Backed by `node-cache` with automatic reaping and audit hooks. |
 
 **Network visibility model:**
 
@@ -325,6 +327,27 @@ See also: [Networking & Services](Networking-and-Services)
 ```
 
 Services may declare an `--expose <port>` flag at creation. The `IngressManager` opens an HTTPS listener on that port and proxies external HTTP requests to healthy pods via the orchestrator's WebSocket connection to the node agent. TLS uses auto-generated self-signed certs in development or `SSL_CERT`/`SSL_KEY` in production.
+
+### 5.7  Ephemeral data plane (PodGroups)
+
+See also: [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
+
+```
+  Pod A                         Orchestrator                        Pod B
+    │  group:join                    │                                 │
+    │───────────────────────────────►│◄────────────────────────────────│ group:join
+    │                                │ Central PodGroupStore           │
+    │  group:get-pods                │ (in-memory, TTL-scoped)         │
+    │───────────────────────────────►│                                 │
+    │  ◄── group:get-pods:ack ───────│                                 │
+    │  (discovers Pod B)             │                                 │
+    │                                                                  │
+    │  queryPods([pod-b], '/echo')   (direct transport — WebRTC etc.)  │
+    │──────────────────────────────────────────────────────────────────►│
+    │  ◄── EphemeralResponse ──────────────────────────────────────────│
+```
+
+Pods self-join **PodGroups** — ephemeral, overlapping, TTL-scoped groupings managed by the orchestrator's in-memory `PodGroupStore`. Group membership is used for lightweight discovery; actual data exchange (ephemeral queries) flows directly between pods. All state is transient and automatically reaped — no database writes.
 
 ---
 
@@ -567,6 +590,22 @@ All persistent connections use WSS. Messages are JSON with a `type` field:
 |---|---|---|
 | Server → Node | `ingress:request` | HTTP method, path, headers, body for external request |
 | Node → Server | `ingress:response` | Status code, headers, body from pod |
+
+### PodGroup messages (ephemeral data plane)
+
+| Direction | Message | Payload |
+|---|---|---|
+| Pod → Server | `group:join` | `podId`, `groupId`, optional `ttl` & `metadata` |
+| Server → Pod | `group:join:ack` | Confirmed `PodGroupMembership` |
+| Pod → Server | `group:leave` | `podId`, `groupId` |
+| Server → Pod | `group:leave:ack` | Boolean `removed` |
+| Pod → Server | `group:leave-all` | `podId` |
+| Server → Pod | `group:leave-all:ack` | Array of removed `groupId`s |
+| Pod → Server | `group:get-pods` | `groupId` |
+| Server → Pod | `group:get-pods:ack` | Array of `PodGroupMembership[]` |
+| Pod → Server | `group:get-groups` | `podId` |
+| Server → Pod | `group:get-groups:ack` | Array of `groupId`s |
+| Server → Pod | `group:error` | Error message |
 
 ---
 

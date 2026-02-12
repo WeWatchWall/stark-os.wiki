@@ -242,6 +242,32 @@ On the target pod, `StarkServerInterceptor` patches `http.createServer` to captu
 
 ---
 
+## Ephemeral Data Plane (PodGroups)
+
+For **transient, lightweight** pod-to-pod communication that doesn't need the full service mesh (network policies, routing, WebRTC handshakes), Stark provides the **Ephemeral Data Plane** built on **PodGroups**.
+
+PodGroups are overlapping, TTL-scoped, in-memory groupings. Pods self-join named groups, discover group members, and exchange ephemeral queries — all without touching the database or the persistent control plane.
+
+| Feature | Service Mesh | PodGroups |
+|---------|-------------|-----------|
+| Discovery | ServiceRegistry (orchestrator-managed) | Self-join to named groups |
+| Communication | `fetch("http://svc.internal/...")` | `plane.queryPods(podIds, path)` |
+| State | Database-backed, survives restarts | In-memory, TTL-scoped |
+| Network policies | Visibility + allow/deny rules | None |
+| Use case | Durable service-to-service RPC | Presence, signalling, contact tracing |
+
+```js
+// Packs access PodGroups via context.ephemeral
+const plane = context.ephemeral;
+plane.joinGroup('room:lobby', { ttl: 120_000 });
+const members = plane.getGroupPods('room:lobby');
+const result = await plane.queryPods(members.map(m => m.podId), '/health');
+```
+
+> **Full reference:** [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
+
+---
+
 ## CLI Reference
 
 ### Service Commands

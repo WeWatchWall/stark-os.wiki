@@ -554,6 +554,169 @@ Subscribe to real-time updates for resources.
 
 ---
 
+### PodGroup Messages (Ephemeral Data Plane)
+
+PodGroup operations use the `group:*` message namespace. The orchestrator manages a central `PodGroupStore` — all membership state is authoritative and in-memory.
+
+> **Full reference:** [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
+
+#### `group:join`
+
+Join or refresh membership in a PodGroup.
+
+**Send:**
+```json
+{
+  "type": "group:join",
+  "correlationId": "req-200",
+  "payload": {
+    "podId": "pod-abc-123",
+    "groupId": "demo:podgroup-chat",
+    "ttl": 120000,
+    "metadata": { "role": "echo" }
+  }
+}
+```
+
+**Receive:**
+```json
+{
+  "type": "group:join:ack",
+  "correlationId": "req-200",
+  "payload": {
+    "membership": {
+      "podId": "pod-abc-123",
+      "joinedAt": 1707700000000,
+      "lastRefreshedAt": 1707700000000,
+      "ttl": 120000,
+      "metadata": { "role": "echo" }
+    }
+  }
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `podId` | string | Yes | The pod joining the group |
+| `groupId` | string | Yes | Group identifier |
+| `ttl` | number | No | Membership TTL in ms (default: 60000, 0 = infinite) |
+| `metadata` | object | No | Arbitrary metadata attached to the membership |
+
+**Identity enforcement:** Pod-type connections can only join as themselves. A `podId` mismatch returns `group:error`.
+
+#### `group:leave`
+
+Leave a specific PodGroup.
+
+**Send:**
+```json
+{
+  "type": "group:leave",
+  "correlationId": "req-201",
+  "payload": {
+    "podId": "pod-abc-123",
+    "groupId": "demo:podgroup-chat"
+  }
+}
+```
+
+**Receive:**
+```json
+{
+  "type": "group:leave:ack",
+  "correlationId": "req-201",
+  "payload": { "removed": true }
+}
+```
+
+#### `group:leave-all`
+
+Leave all groups. Typically sent during graceful shutdown.
+
+**Send:**
+```json
+{
+  "type": "group:leave-all",
+  "correlationId": "req-202",
+  "payload": { "podId": "pod-abc-123" }
+}
+```
+
+**Receive:**
+```json
+{
+  "type": "group:leave-all:ack",
+  "correlationId": "req-202",
+  "payload": { "removedFrom": ["demo:podgroup-chat", "room:lobby"] }
+}
+```
+
+#### `group:get-pods`
+
+List all members of a PodGroup.
+
+**Send:**
+```json
+{
+  "type": "group:get-pods",
+  "correlationId": "req-203",
+  "payload": { "groupId": "demo:podgroup-chat" }
+}
+```
+
+**Receive:**
+```json
+{
+  "type": "group:get-pods:ack",
+  "correlationId": "req-203",
+  "payload": {
+    "members": [
+      { "podId": "pod-abc-123", "joinedAt": 1707700000000, "lastRefreshedAt": 1707700060000, "ttl": 120000, "metadata": { "role": "echo" } },
+      { "podId": "pod-def-456", "joinedAt": 1707700010000, "lastRefreshedAt": 1707700070000, "ttl": 120000, "metadata": { "role": "greeter" } }
+    ]
+  }
+}
+```
+
+#### `group:get-groups`
+
+List all groups a pod belongs to.
+
+**Send:**
+```json
+{
+  "type": "group:get-groups",
+  "correlationId": "req-204",
+  "payload": { "podId": "pod-abc-123" }
+}
+```
+
+**Receive:**
+```json
+{
+  "type": "group:get-groups:ack",
+  "correlationId": "req-204",
+  "payload": { "groups": ["demo:podgroup-chat", "room:lobby"] }
+}
+```
+
+#### `group:error`
+
+Returned when a group operation fails.
+
+**Receive:**
+```json
+{
+  "type": "group:error",
+  "correlationId": "req-200",
+  "payload": { "error": "Missing podId or groupId" }
+}
+```
+
+**Automatic cleanup:** When a pod's WebSocket connection closes, the server automatically removes it from all groups.
+
+---
+
 ## Error Responses
 
 All endpoints return consistent error responses:

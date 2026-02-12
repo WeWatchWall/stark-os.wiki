@@ -23,6 +23,7 @@ This document describes the unified event system used throughout Stark Orchestra
 | **Auth** | `UserLoggedIn`, `PermissionDenied` |
 | **Secret** | `SecretCreated`, `SecretUpdated`, `SecretDeleted`, `SecretInjected` |
 | **Scheduler** | `SchedulingCycleCompleted`, `NoNodesAvailable` |
+| **Ephemeral** | `PodJoinedGroup`, `PodLeftGroup`, `PodGroupCreated`, `PodGroupDissolved` |
 
 ## Event Structure
 
@@ -526,8 +527,108 @@ The previous `pod_history` table has been superseded by the unified `events` tab
 SELECT * FROM pod_history_compat WHERE pod_id = 'pod-uuid';
 ```
 
+## Ephemeral Events (PodGroups)
+
+The ephemeral data plane emits its own in-memory event stream, **separate** from the persistent `StarkEvent` system above. These events are not stored in the database — they are delivered via audit hooks registered on the `PodGroupStore` or `EphemeralDataPlane`.
+
+### Ephemeral Event Structure
+
+```typescript
+interface EphemeralEvent {
+  type: EphemeralEventType;
+  timestamp: string;          // ISO 8601
+  groupId?: string;
+  podId?: string;
+  queryId?: string;
+  message?: string;
+  metadata?: Record<string, unknown>;
+}
+```
+
+### Ephemeral Event Types
+
+| Event | Severity | Emitted When |
+|-------|----------|-------------|
+| `PodJoinedGroup` | info | A pod joins a group for the first time |
+| `PodLeftGroup` | info | A pod explicitly leaves a group |
+| `PodGroupCreated` | info | A group is lazily created (first member joins) |
+| `PodGroupDissolved` | info | A group is garbage-collected (last member leaves or expires) |
+| `PodMembershipExpired` | info | A membership is reaped due to TTL expiration |
+| `PodMembershipRefreshed` | info | A pod refreshes its existing membership |
+| `EphemeralQueryIssued` | info | An ephemeral fan-out query is sent |
+| `EphemeralResponseReceived` | info | An ephemeral response is received from a pod |
+
+### `PodJoinedGroup`
+
+```json
+{
+  "type": "PodJoinedGroup",
+  "timestamp": "2026-02-12T10:00:00.000Z",
+  "groupId": "demo:podgroup-chat",
+  "podId": "pod-abc-123",
+  "message": "Pod 'pod-abc-123' joined group 'demo:podgroup-chat'",
+  "metadata": { "role": "echo" }
+}
+```
+
+### `PodGroupCreated`
+
+```json
+{
+  "type": "PodGroupCreated",
+  "timestamp": "2026-02-12T10:00:00.000Z",
+  "groupId": "demo:podgroup-chat",
+  "message": "Group 'demo:podgroup-chat' created"
+}
+```
+
+### `PodGroupDissolved`
+
+```json
+{
+  "type": "PodGroupDissolved",
+  "timestamp": "2026-02-12T10:05:00.000Z",
+  "groupId": "demo:podgroup-chat",
+  "message": "Group 'demo:podgroup-chat' dissolved (no remaining members)"
+}
+```
+
+### `PodMembershipExpired`
+
+```json
+{
+  "type": "PodMembershipExpired",
+  "timestamp": "2026-02-12T10:02:00.000Z",
+  "groupId": "demo:podgroup-chat",
+  "podId": "pod-abc-123",
+  "message": "Membership expired: pod 'pod-abc-123' in group 'demo:podgroup-chat'"
+}
+```
+
+### Registering Audit Hooks
+
+```typescript
+// On PodGroupStore (server-side)
+const dispose = store.onEvent((event) => {
+  if (event.type === 'PodGroupDissolved') {
+    console.log(`Group ${event.groupId} dissolved`);
+  }
+});
+
+// On EphemeralDataPlane (pack-side, local mode only)
+const dispose = plane.onEvent((event) => {
+  console.log(`[audit] ${event.type}: ${event.message}`);
+});
+
+// Unregister later
+dispose();
+```
+
+> **Full reference:** [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
+
 ## Related Topics
 
 - [API Reference](API-Reference) - REST and WebSocket APIs
+- [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane) - Ephemeral events & audit hooks
 - [Metrics and Observability](Metrics-and-Observability) - Monitoring and metrics
 - [Glossary](Glossary) - Terminology definitions

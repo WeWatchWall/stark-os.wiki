@@ -13,6 +13,7 @@
   * [Packs vs Pods](Packs-vs-Pods)
   * [Root Package Execution Contract](Root-Package-Execution-Contract)
   * [Networking & Services](Networking-and-Services)
+  * [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
   * [Secrets Management](Secrets-Management)
 * **Tutorials**
   * [Deploying Your First Pod](Tutorial-Deploying-First-Pod)

@@ -47,6 +47,31 @@ An **encrypted key-value store** for sensitive data injected into pods at runtim
 - Injection modes: environment variables (`env`) or volume mounts (`volume`)
 - Referenced by services via `--secret <name>`
 
+### PodGroup
+
+An **ephemeral, overlapping collection of pods** grouped by a locally-computed `groupId`. PodGroups are created lazily on the first join and garbage-collected when all members expire. Unlike Services (which are persistent and managed by the reconciler), PodGroups are in-memory, TTL-scoped, and self-managed by pods.
+
+- Created via: `context.ephemeral.joinGroup(groupId)`
+- Has: groupId, members (each with their own TTL), createdAt, updatedAt
+- Stored in: in-memory `PodGroupStore` (not persisted to database)
+- Use for: presence, signalling, contact tracing, ephemeral fan-out queries
+- See: [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
+
+### Ephemeral Data Plane
+
+The **transient communication layer** for pod-to-pod state that lives outside the persistent control plane. Consists of the `PodGroupStore` (membership) and `EphemeralDataPlane` (high-level API). All state is in-memory with automatic TTL-based expiration.
+
+- Contrast with: Control plane (ServiceRegistry, PodStore) which is persistent and database-backed
+- API: `context.ephemeral` injected into packs
+- See: [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
+
+### Ephemeral Query
+
+A **lightweight, non-persistent probe** sent to one or more pods for transient state. Unlike `ServiceRequest` (which is a full HTTP-like RPC via the service mesh), ephemeral queries are fan-out reads that bypass routing, policies, and WebRTC handshakes.
+
+- API: `plane.queryPods(podIds, path, query)`
+- Returns: aggregated `EphemeralQueryResult` with per-pod responses and timeout tracking
+
 ### Namespace
 
 An **isolated resource boundary** for organizing resources. Provides logical separation without infrastructure isolation.
