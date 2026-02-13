@@ -2,9 +2,9 @@
 
 Welcome to the **StarkOS** wiki! Stark is an JavaScript operating system and orchestration platform for deploying and managing software packages ("packs") across Node.js and browser runtimes.
 
-## What is Stark Orchestrator?
+## What is StarkOS?
 
-Stark Orchestrator enables you to:
+StarkOS enables you to:
 
 - 🚀 **Isomorphic Execution**: Same pack runs identically on Node.js servers and browser tabs — [UI is just another workload](Why-UI-Is-Just-Another-Workload)
 - 📦 **Pack Management**: Immutable, versioned, bundled JavaScript artifacts with private/public visibility and system/user namespaces — [Packs vs Pods](Packs-vs-Pods)
