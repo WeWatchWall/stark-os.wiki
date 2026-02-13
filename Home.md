@@ -48,7 +48,7 @@ StarkOS enables you to:
 ## Project Structure
 
 ```
-stark-orchestrator/
+stark-os/
 ├── packages/
 │   ├── core/            # Isomorphic reactive core
 │   ├── shared/          # Shared types, validation, utilities
