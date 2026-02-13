@@ -101,9 +101,13 @@ interface PodGroupMembership {
 }
 ```
 
+### PodGroupHandle
+
+A high-level handle returned by `EphemeralDataPlane.joinGroup()`. Encapsulates group membership, member discovery, fan-out queries, and lifecycle (`refresh()` / `leave()`) into a single ergonomic object. See [Pack API](#pack-api-contextephemeral) below.
+
 ### EphemeralDataPlane
 
-The high-level API injected into packs as `context.ephemeral`. Wraps `PodGroupStore` and provides group management, ephemeral queries, and handler registration.
+The high-level API injected into packs as `context.ephemeral`. Wraps `PodGroupStore` and provides group management (via `PodGroupHandle`), ephemeral queries, and handler registration.
 
 ### EphemeralQuery / EphemeralResponse
 
@@ -134,25 +138,84 @@ interface EphemeralResponse {
 
 The orchestrator injects an `EphemeralDataPlane` instance as `context.ephemeral` for packs that opt into PodGroup messaging.
 
-### `joinGroup(groupId, options?)`
+### `joinGroup(groupId, options?)` → `PodGroupHandle`
 
-Join (or refresh membership in) a PodGroup.
+Join (or refresh membership in) a PodGroup. Returns a **`PodGroupHandle`** — a high-level object that encapsulates the group's membership, member list, fan-out queries, and lifecycle.
 
 ```js
-const membership = plane.joinGroup('room:lobby', {
+const group = await plane.joinGroup('room:lobby', {
   ttl: 120_000,                // 2 minutes (default: 60s)
   metadata: { role: 'echo' },  // arbitrary metadata
 });
-console.log(membership.ttl);   // 120000
+console.log(group.membership.ttl);   // 120000
+console.log(group.podIds);           // ['pod-self', ...]
+console.log(group.otherPodIds);      // everyone except me
 ```
 
-- If the pod is already a member, the TTL and `lastRefreshedAt` are reset (refresh).
+- If the pod already holds a handle for the given `groupId`, the existing handle is refreshed and returned (no duplicate handles).
 - Groups are created lazily on first join.
-- **Call periodically** to prevent automatic expiration (heartbeat pattern).
+- Use `group.refresh()` periodically to prevent automatic expiration (heartbeat pattern).
+
+### PodGroupHandle API
+
+The handle returned by `joinGroup()` is the primary way to interact with a group:
+
+| Property / Method | Type | Description |
+|---|---|---|
+| `groupId` | `string` | The group identifier |
+| `membership` | `PodGroupMembership` | This pod's membership record (updated on `refresh()`) |
+| `podIds` | `string[]` | All current member pod IDs (updated on `refresh()`) |
+| `members` | `PodGroupMembership[]` | Full membership records for all members |
+| `otherPodIds` | `string[]` | Member pod IDs excluding this pod |
+| `isLeft` | `boolean` | Whether `leave()` has been called |
+| `queryPods(path, query?, timeout?, includeSelf?)` | `Promise<EphemeralQueryResult>[]` | Fan-out query — one promise per target pod |
+| `refresh()` | `Promise<void>` | Re-join (refreshing TTL) and update member list |
+| `leave()` | `Promise<void>` | Leave the group and mark the handle as dead |
+
+#### `group.queryPods(path, query?, timeout?, includeSelf?)`
+
+Fan-out a query to every other pod in the group. Returns an **array of promises** — one per target pod — so callers can `await Promise.all()` or process individually.
+
+```js
+const results = await Promise.all(
+  group.queryPods('/echo', { from: 'greeter', seq: '1' }, 5000)
+);
+
+for (const result of results) {
+  for (const [podId, response] of result.responses) {
+    console.log(`${podId}: ${response.body.message}`);
+  }
+  for (const timedOutPod of result.timedOut) {
+    console.warn(`No response from ${timedOutPod}`);
+  }
+}
+```
+
+Pass `includeSelf = true` as the fourth argument to include this pod in the fan-out.
+
+#### `group.refresh()`
+
+Re-join the group (resetting TTL and `lastRefreshedAt`) and update the cached member list. Call periodically as a heartbeat.
+
+```js
+setInterval(async () => {
+  await group.refresh();
+  console.log(`${group.podIds.length} members in group`);
+}, 3_000);
+```
+
+#### `group.leave()`
+
+Leave the group and mark the handle as dead. After calling `leave()`, `isLeft` is `true` and all methods become no-ops.
+
+```js
+await group.leave();
+console.log(group.isLeft); // true
+```
 
 ### `leaveGroup(groupId)`
 
-Leave a specific group.
+Leave a specific group. Also marks and cleans up the associated `PodGroupHandle` (if any).
 
 ```js
 plane.leaveGroup('room:lobby');
@@ -160,7 +223,7 @@ plane.leaveGroup('room:lobby');
 
 ### `leaveAllGroups()`
 
-Leave every group. Call during graceful shutdown.
+Leave every group and mark all active handles as left. Call during graceful shutdown.
 
 ```js
 context.onShutdown(() => {
@@ -170,11 +233,10 @@ context.onShutdown(() => {
 
 ### `getGroupPods(groupId)`
 
-Get all active members of a group.
+Get all active members of a group (low-level — prefer `group.members` via the handle).
 
 ```js
 const members = plane.getGroupPods('room:lobby');
-const otherPods = members.filter(m => m.podId !== context.podId);
 ```
 
 ### `myGroups()`
@@ -187,7 +249,7 @@ const groups = plane.myGroups(); // ['room:lobby', 'room:vip']
 
 ### `queryPods(podIds, path, query?, timeout?)`
 
-Fan-out an ephemeral query to a list of pods. Returns an aggregated result.
+Low-level fan-out an ephemeral query to a list of pods. Returns an aggregated result. **Prefer `group.queryPods()` on the handle** — it automatically targets the right pods.
 
 ```js
 const result = await plane.queryPods(
@@ -196,14 +258,6 @@ const result = await plane.queryPods(
   { from: 'greeter', seq: '1' },
   5000, // timeout ms
 );
-
-for (const [podId, response] of result.responses) {
-  console.log(`${podId}: ${response.body.message}`);
-}
-
-for (const timedOutPod of result.timedOut) {
-  console.warn(`No response from ${timedOutPod}`);
-}
 ```
 
 ### `handle(pathPrefix, handler)`
@@ -499,17 +553,19 @@ stark service create podgroup-greeter-service \
 
 ### Echo Pack (responder)
 
-1. Joins group `"demo:podgroup-chat"` with `metadata: { role: 'echo' }`
-2. Registers `/echo` and `/health` handlers
-3. Periodically refreshes membership to prevent expiration
+1. Joins group `"demo:podgroup-chat"` via `plane.joinGroup()` → gets a `PodGroupHandle`
+2. Registers `/echo` and `/health` handlers via `plane.handle()`
+3. Calls `group.refresh()` every 3 seconds to prevent TTL expiration and update member list
 4. Responds to incoming queries with `"Hello BACK from echo"`
+5. Calls `group.leave()` on shutdown
 
 ### Greeter Pack (initiator)
 
-1. Joins the same group `"demo:podgroup-chat"` with `metadata: { role: 'greeter' }`
-2. Every 10 seconds, discovers other pods via `getGroupPods()`
-3. Sends `/echo` queries to all discovered pods via `queryPods()`
+1. Joins the same group `"demo:podgroup-chat"` via `plane.joinGroup()` → gets a `PodGroupHandle`
+2. Every 10 seconds, refreshes via `group.refresh()` and reads `group.otherPodIds`
+3. Sends `/echo` queries to all discovered pods via `group.queryPods()` + `Promise.all()`
 4. Logs responses and round-trip times
+5. Calls `group.leave()` on shutdown
 
 ### Communication Flow
 
@@ -518,15 +574,18 @@ Greeter Pod                    Orchestrator                    Echo Pod(s)
     │                               │                               │
     │  group:join                   │                               │
     │──────────────────────────────►│                               │
+    │  ◄── PodGroupHandle ──────────│                               │
     │                               │  group:join                   │
     │                               │◄──────────────────────────────│
+    │                               │  ──► PodGroupHandle ──────────│
     │                               │                               │
-    │  group:get-pods               │                               │
+    │  group.refresh()              │                               │
+    │  (re-joins + updates members) │                               │
     │──────────────────────────────►│                               │
-    │  ◄── group:get-pods:ack ──────│                               │
-    │  (discovers echo pods)        │                               │
+    │  ◄── updated member list ─────│                               │
     │                               │                               │
-    │  queryPods([echo-pod], '/echo')                               │
+    │  group.queryPods('/echo')     │                               │
+    │  (fan-out to otherPodIds)     │                               │
     │───────────────────────────────────────────────────────────────►│
     │                                                               │
     │  ◄── EphemeralResponse { message: "Hello BACK from echo" } ───│
@@ -539,7 +598,7 @@ Greeter Pod                    Orchestrator                    Echo Pod(s)
 | Feature | Service Mesh (Services + WebRTC) | PodGroups (Ephemeral Data Plane) |
 |---------|--------------------------------|----------------------------------|
 | Discovery | ServiceRegistry (orchestrator-managed) | Self-join to named groups |
-| Communication | `fetch("http://svc.internal/...")` | `plane.queryPods(podIds, path)` |
+| Communication | `fetch(\"http://svc.internal/...\")` | `group.queryPods(path)` via PodGroupHandle |
 | Routing | Orchestrator selects pod + WebRTC handshake | Direct fan-out to known pod IDs |
 | Persistence | Database-backed, survives restarts | In-memory only, TTL-scoped |
 | Network policies | Visibility + allow/deny rules | None (pods can query any group member) |
