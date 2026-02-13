@@ -5,15 +5,15 @@ Get up and running with Stark Orchestrator in just a few minutes. This guide wal
 ## Prerequisites
 
 Make sure you've completed the [Installation](Installation) guide and have:
-- Stark Orchestrator running locally
-- The CLI built and ready
+- Stark Orchestrator installed (`npm i -g stark-os`)
+- The server running
 
 ## Step 1: Create an Admin Account
 
 If this is a fresh installation, create the initial admin user:
 
 ```bash
-node packages/cli/dist/index.js auth setup
+stark auth setup
 ```
 
 Follow the prompts to enter your email, password, and display name.
@@ -21,13 +21,13 @@ Follow the prompts to enter your email, password, and display name.
 ## Step 2: Login
 
 ```bash
-node packages/cli/dist/index.js auth login --email your@email.com
+stark auth login --email your@email.com
 ```
 
 Verify your login:
 
 ```bash
-node packages/cli/dist/index.js auth whoami
+stark auth whoami
 ```
 
 ## Step 3: Enable Node Registration (Optional)
@@ -35,7 +35,7 @@ node packages/cli/dist/index.js auth whoami
 For easier node setup, enable automatic registration:
 
 ```bash
-node packages/cli/dist/index.js server-config set --enable-registration
+stark server-config set --enable-registration
 ```
 
 ## Step 4: Start a Node Agent
@@ -43,7 +43,7 @@ node packages/cli/dist/index.js server-config set --enable-registration
 Open a new terminal and start a node agent:
 
 ```bash
-node packages/cli/dist/index.js node agent start \
+stark node agent start \
   --url wss://localhost/ws \
   --name my-first-node
 ```
@@ -62,13 +62,13 @@ console.log('Hello from Stark Orchestrator!');
 Bundle it:
 
 ```bash
-node packages/cli/dist/index.js pack bundle ./hello-world.js --out ./hello-bundle.js
+stark pack bundle ./hello-world.js --out ./hello-bundle.js
 ```
 
 ## Step 6: Register the Pack
 
 ```bash
-node packages/cli/dist/index.js pack register ./hello-bundle.js \
+stark pack register ./hello-bundle.js \
   --name hello-world \
   --ver 1.0.0 \
   --runtime node
@@ -77,7 +77,7 @@ node packages/cli/dist/index.js pack register ./hello-bundle.js \
 Verify the pack is registered:
 
 ```bash
-node packages/cli/dist/index.js pack list
+stark pack list
 ```
 
 ## Step 7: Create a Pod
@@ -85,13 +85,13 @@ node packages/cli/dist/index.js pack list
 Deploy the pack to your node:
 
 ```bash
-node packages/cli/dist/index.js pod create --pack hello-world --node my-first-node
+stark pod create --pack hello-world --node my-first-node
 ```
 
 ## Step 8: Check Pod Status
 
 ```bash
-node packages/cli/dist/index.js pod list
+stark pod list
 ```
 
 You should see your pod running!
@@ -118,7 +118,7 @@ For production workloads, use services for auto-healing and scaling:
 
 ```bash
 # Create a service with 3 replicas
-node packages/cli/dist/index.js service create my-service \
+stark service create my-service \
   --pack hello-world \
   --replicas 3
 ```
@@ -126,14 +126,14 @@ node packages/cli/dist/index.js service create my-service \
 Check service status:
 
 ```bash
-node packages/cli/dist/index.js service status my-service
+stark service status my-service
 ```
 
 ## Troubleshooting
 
 ### Node won't connect
 
-- Ensure the server is running (`pnpm dev:server`)
+- Ensure the server is running (`stark server start`)
 - Check that you're using the correct WebSocket URL (`wss://localhost/ws`)
 - Use the `-k` flag to accept self-signed certificates in development
 
@@ -144,6 +144,6 @@ node packages/cli/dist/index.js service status my-service
 
 ### Pod stays in Pending state
 
-- Verify the node is online: `node packages/cli/dist/index.js node list`
+- Verify the node is online: `stark node list`
 - Check that the node has sufficient resources
 - Review pod scheduling constraints vs node labels

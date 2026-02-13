@@ -7,10 +7,22 @@ This guide covers installing and setting up Stark Orchestrator for development a
 | Requirement | Version | Purpose |
 |-------------|---------|---------|
 | Node.js | 20+ | Runtime environment |
-| pnpm | 9+ | Package manager |
-| Docker | Latest | Supabase local development |
+
+> pnpm 9+ and Docker are only needed for [development from source](#development-installation).
+
+## Quick Install
+
+Install globally from npm:
+
+```bash
+npm i -g stark-os
+```
+
+This gives you the `stark` CLI and the server out of the box. Skip to [Verify Installation](#6-verify-installation) to confirm it's working.
 
 ## Development Installation
+
+> Use this path if you want to contribute or work on the source code.
 
 ### 1. Clone the Repository
 
@@ -69,12 +81,6 @@ Expected response:
 
 ## Production Installation
 
-### Build for Production
-
-```bash
-pnpm build
-```
-
 ### Set Environment Variables
 
 ```bash
@@ -86,14 +92,7 @@ export NODE_ENV=production
 ### Start the Server
 
 ```bash
-pnpm --filter @stark-o/server run start
-```
-
-Or from the server package directory:
-
-```bash
-cd packages/server
-node dist/index.js
+stark server start
 ```
 
 ## Environment Variables
@@ -173,7 +172,7 @@ pnpm db:migrate
 After installation, create the first admin account:
 
 ```bash
-node packages/cli/dist/index.js auth setup
+stark auth setup
 ```
 
 This will prompt for an email, password, and optional display name. The first user is automatically granted the admin role.
