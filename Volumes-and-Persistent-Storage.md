@@ -121,8 +121,6 @@ stark volume download <name> --node <name-or-uuid> --output ./backup.tar
 | `-n, --node <nameOrId>` | **(required)** Node where the volume resides |
 | `-o, --output <path>` | **(required)** Output file path |
 
-> **Note:** In V1 the download endpoint returns a placeholder tar. Full content retrieval depends on the node runtime implementation.
-
 ---
 
 ## Mounting Volumes on Pods and Services
