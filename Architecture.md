@@ -52,6 +52,7 @@ Stark is an isomorphic JavaScript orchestration platform that treats both server
 | **Namespace** | Namespace | Isolation boundary for resource scoping. |
 | **Service** | Service | Declarative desired-state spec: replica count, auto-healing, rolling updates, rollback, DaemonSet mode. |
 | **Secret** | Secret | Encrypted key-value store for sensitive data. Types: opaque, tls, docker-registry. Injected into pods as env vars or volume mounts. |
+| **Volume** | PersistentVolume | Node-local named persistent storage unit. Mounted into pods via `--volume name:/path`. Data survives pod restarts. |
 
 ---
 

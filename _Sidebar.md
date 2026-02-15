@@ -15,6 +15,7 @@
   * [Networking & Services](Networking-and-Services)
   * [PodGroups & Ephemeral Data Plane](PodGroups-and-Ephemeral-Data-Plane)
   * [Secrets Management](Secrets-Management)
+  * [Volumes & Persistent Storage](Volumes-and-Persistent-Storage)
 * **Tutorials**
   * [Deploying Your First Pod](Tutorial-Deploying-First-Pod)
   * [Writing a Pack](Tutorial-Writing-a-Pack)

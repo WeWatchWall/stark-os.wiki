@@ -191,12 +191,18 @@ stark pod create --pack <name> [options]
 | `--toleration, -t` | Toleration `key=value:effect` (repeatable) | - |
 | `--cpu` | CPU request in millicores | `100` |
 | `--memory` | Memory request in MB | `128` |
+| `--volume` | Volume mount `name:/mount/path` (repeatable) | - |
 
 **Examples:**
 
 ```bash
 # Simple pod
 stark pod create --pack my-app --node my-node
+
+# Pod with volume mount
+stark pod create volume-counter \
+  --node production-node-1 \
+  --volume counter-data:/app/data
 
 # Pod with constraints
 stark pod create --pack my-app \
@@ -275,12 +281,18 @@ stark service create <name> --pack <pack-name> [options]
 | `--cpu` | CPU request in millicores | `100` |
 | `--memory` | Memory request in MB | `128` |
 | `--follow-latest` | Auto-update to new pack versions | `false` |
+| `-n, --node <nodeId>` | Target node ID (required for volume mounts) | - |
+| `--volume` | Volume mount `name:/mount/path` (repeatable) | - |
 
 **Examples:**
 
 ```bash
 # Basic service with 3 replicas
 stark service create web-app --pack my-app --replicas 3
+
+# Service with shared volume (all replicas on same node)
+stark service create log-svc --pack shared-log --replicas 3 \
+  --node production-node-1 --volume shared-log:/app/logs
 
 # DaemonSet mode (deploy to all matching nodes)
 stark service create gpu-worker --pack ml-pack --replicas 0 --node-selector gpu=true
@@ -641,6 +653,67 @@ stark secret delete <name> [options]
 | Option | Description |
 |--------|-------------|
 | `-n, --namespace <ns>` | Target namespace |
+
+---
+
+---
+
+## Volume Commands
+
+### `volume create`
+
+Create a named volume on a node.
+
+```bash
+stark volume create <name> --node <name-or-uuid>
+```
+
+| Option | Description |
+|--------|-------------|
+| `--name <name>` | Volume name (alternative to positional arg) |
+| `-n, --node <nameOrId>` | **(required)** Target node (name or UUID) |
+
+Volume names must be lowercase alphanumeric with hyphens, 1–63 characters (`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`).
+
+**Example:**
+
+```bash
+stark volume create counter-data --node production-node-1
+```
+
+---
+
+### `volume list`
+
+List volumes, optionally filtered by node.
+
+```bash
+stark volume list [--node <name-or-uuid>]
+```
+
+Alias: `stark volume ls`
+
+| Option | Description |
+|--------|-------------|
+| `-n, --node <nameOrId>` | Filter by node (name or UUID) |
+
+---
+
+### `volume download`
+
+Download volume contents as a tar archive.
+
+```bash
+stark volume download <name> --node <name-or-uuid> --output ./backup.tar
+```
+
+| Option | Description |
+|--------|-------------|
+| `--name <name>` | Volume name (alternative to positional arg) |
+| `-n, --node <nameOrId>` | **(required)** Node where the volume resides |
+| `-o, --output <path>` | **(required)** Output file path |
+
+> **Note:** In V1 the download endpoint returns a placeholder tar. Full content retrieval depends on the node runtime.
 
 ---
 

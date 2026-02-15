@@ -896,6 +896,130 @@ DELETE /api/secrets/name/:name
 
 ---
 
+## Volume Endpoints
+
+### Create Volume
+
+```
+POST /api/volumes
+```
+
+**Request Body:**
+
+```json
+{
+  "name": "counter-data",
+  "nodeId": "node-uuid"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Volume name (lowercase alphanumeric + hyphens, 1–63 chars) |
+| `nodeId` | string | Target node UUID |
+
+**Response:** `201 Created`
+
+```json
+{
+  "success": true,
+  "data": {
+    "volume": {
+      "id": "volume-uuid",
+      "name": "counter-data",
+      "nodeId": "node-uuid",
+      "createdAt": "2026-02-15T12:00:00.000Z",
+      "updatedAt": "2026-02-15T12:00:00.000Z"
+    }
+  }
+}
+```
+
+**Errors:**
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `VALIDATION_ERROR` | 400 | Invalid name or missing nodeId |
+| `CONFLICT` | 409 | Volume name already exists on the node |
+
+### List Volumes
+
+```
+GET /api/volumes
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `nodeId` | string | Filter by node UUID (optional) |
+
+**Response:** `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "volumes": [
+      {
+        "id": "volume-uuid",
+        "name": "counter-data",
+        "nodeId": "node-uuid",
+        "createdAt": "2026-02-15T12:00:00.000Z",
+        "updatedAt": "2026-02-15T12:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+### Get Volume by Name
+
+```
+GET /api/volumes/name/:name
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `nodeId` | string | **(required)** Node UUID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "volume": {
+      "id": "volume-uuid",
+      "name": "counter-data",
+      "nodeId": "node-uuid",
+      "createdAt": "2026-02-15T12:00:00.000Z",
+      "updatedAt": "2026-02-15T12:00:00.000Z"
+    }
+  }
+}
+```
+
+### Download Volume
+
+```
+GET /api/volumes/name/:name/download
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `nodeId` | string | **(required)** Node UUID |
+
+**Response:** `200 OK` with `Content-Type: application/x-tar`
+
+Returns volume contents as a tar archive. In V1 this is a placeholder — full content retrieval from remote nodes is planned.
+
+---
+
 ## TODO: Additional Documentation
 
 <!-- TODO: Document rate limiting -->

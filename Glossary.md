@@ -47,6 +47,29 @@ An **encrypted key-value store** for sensitive data injected into pods at runtim
 - Injection modes: environment variables (`env`) or volume mounts (`volume`)
 - Referenced by services via `--secret <name>`
 
+### Volume
+
+A **node-local named persistent storage unit** managed by the orchestrator. Volumes persist data across pod restarts and can be shared by multiple pods on the same node.
+
+- Created via: `stark volume create`
+- Has: name, nodeId, createdAt, updatedAt
+- Uniqueness: name is unique per node
+- Storage backend: file system (Node.js) or IndexedDB (browser)
+- See: [Volumes & Persistent Storage](Volumes-and-Persistent-Storage)
+
+### Volume Mount
+
+A **mapping from a volume name to a mount path** inside the pack runtime. Specified as `<name>:<mount-path>` when creating pods or services.
+
+```bash
+--volume counter-data:/app/data
+```
+
+- Pack code accesses volume data via `context.readFile()` / `context.writeFile()`
+- Paths outside mounted volumes are rejected (sandboxed I/O)
+- Max 20 mounts per pod/service
+- See: [Volumes & Persistent Storage](Volumes-and-Persistent-Storage)
+
 ### PodGroup
 
 An **ephemeral, overlapping collection of pods** grouped by a locally-computed `groupId`. PodGroups are created lazily on the first join and garbage-collected when all members expire. Unlike Services (which are persistent and managed by the reconciler), PodGroups are in-memory, TTL-scoped, and self-managed by pods.
